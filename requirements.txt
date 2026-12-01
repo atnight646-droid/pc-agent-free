@@ -1,0 +1,7 @@
+requests>=2.31
+playwright>=1.44
+pystray>=0.19
+Pillow>=10.0
+send2trash>=1.8
+google-api-python-client>=2.120
+google-auth-oauthlib>=1.2

@@ -1,0 +1,13 @@
+{
+  "gemini_api_key": "",
+  "gemini_model": "gemini-2.5-flash",
+  "github_token": "",
+  "github_owner": "",
+  "google_drive_credentials": "",
+  "workspace_dir": "C:/Users/YOURNAME/PC-Agent",
+  "browser_profile_dir": "",
+  "browser_channel": "chrome",
+  "confirm_destructive": true,
+  "tray": true,
+  "max_tool_steps": 12
+}

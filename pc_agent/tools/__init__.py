@@ -1,0 +1,27 @@
+"""Tool package. Importing this module registers every tool."""
+from __future__ import annotations
+
+from .registry import (  # noqa: F401
+    ARR,
+    B,
+    I,
+    N,
+    OBJ,
+    REGISTRY,
+    S,
+    Tool,
+    declarations,
+    names,
+    tool,
+)
+
+# Importing the modules runs the @tool decorators.
+from . import files  # noqa: E402,F401
+from . import apps  # noqa: E402,F401
+from . import browser  # noqa: E402,F401
+from . import code  # noqa: E402,F401
+from . import github  # noqa: E402,F401
+from . import drive  # noqa: E402,F401
+from . import memtools  # noqa: E402,F401
+
+__all__ = ["REGISTRY", "declarations", "names", "tool", "S", "I", "N", "B", "ARR", "OBJ", "Tool"]

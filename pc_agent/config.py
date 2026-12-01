@@ -1,0 +1,73 @@
+"""Local configuration for pc-agent.
+
+Every secret stays on this computer, inside the user's own profile folder
+(``%APPDATA%\\pc-agent\\config.json`` on Windows). Nothing is hardcoded and
+nothing is sent anywhere except to the API you configured yourself.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+APP_NAME = "pc-agent"
+
+DEFAULTS: dict[str, Any] = {
+    # --- API keys: the user fills these in, they are never shipped ---
+    "gemini_api_key": "",
+    "gemini_model": "gemini-2.5-flash",
+    "github_token": "",
+    "github_owner": "",
+    "google_drive_credentials": "",
+    # --- behaviour ---
+    "workspace_dir": "",
+    "browser_profile_dir": "",
+    "browser_channel": "chrome",
+    "confirm_destructive": True,
+    "tray": True,
+    "max_tool_steps": 12,
+    "bot_pos": "",
+}
+
+
+def app_dir() -> Path:
+    """Folder where config, memory db and the browser profile live."""
+    if os.name == "nt":
+        base = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
+    else:
+        base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    d = Path(base) / APP_NAME
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def config_path() -> Path:
+    return app_dir() / "config.json"
+
+
+def load_config() -> dict[str, Any]:
+    cfg: dict[str, Any] = dict(DEFAULTS)
+    p = config_path()
+    if p.exists():
+        try:
+            cfg.update(json.loads(p.read_text(encoding="utf-8")))
+        except (json.JSONDecodeError, OSError):
+            pass
+    if not cfg.get("workspace_dir"):
+        cfg["workspace_dir"] = str(Path.home() / "PC-Agent")
+    return cfg
+
+
+def save_config(cfg: dict[str, Any]) -> Path:
+    p = config_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
+    return p
+
+
+def update_config(**kwargs: Any) -> dict[str, Any]:
+    cfg = load_config()
+    cfg.update({k: v for k, v in kwargs.items() if v is not None})
+    save_config(cfg)
+    return cfg
