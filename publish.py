@@ -54,11 +54,23 @@ def main() -> int:
     if os.environ.get("GITHUB_TOKEN"):
         cfg["github_token"] = os.environ["GITHUB_TOKEN"]
     if not cfg.get("github_token"):
-        print("GitHub token nei.")
-        print("  1) github.com/settings/tokens -> Generate new token (classic) -> scope: repo")
-        print("  2) PC Agent -> Settings -> GitHub token e paste koro")
-        print("  3) abar: python publish.py")
-        return 1
+        print("GitHub token nei - ekhoni dite paro (kothao save hobe na jodi na bolo).")
+        print("Token banao: github.com/settings/tokens -> Generate new token (classic) -> scope: repo")
+        try:
+            import getpass
+
+            token = getpass.getpass("GitHub token (type koro, screen e dekhbe na): ").strip()
+        except (EOFError, KeyboardInterrupt):
+            token = ""
+        if not token:
+            print("\nToken chara repo banano jabe na. Abar chesta koro: python publish.py")
+            return 1
+        cfg["github_token"] = token
+        if input("Token ta config e save kore rakhbo? [y/N] ").strip().lower() in {"y", "yes"}:
+            from pc_agent.config import save_config
+
+            save_config(cfg)
+            print("Save hoye geche - porer bar ar dite hobe na.")
 
     set_runtime(Runtime(cfg, _DummyMemory()))
 
@@ -76,7 +88,7 @@ def main() -> int:
 
     files = collect_files()
     print(f"{len(files)} ta file push hocche...")
-    result = gh.github_push_files(repo, files, message="PC Agent 1.0")
+    result = gh.github_push_files(repo, files, message="PC Agent 2.0.0")
     print("Done:", result["url"])
     print("Branch:", result["branch"], "| files:", len(result["files_written"]))
     return 0
