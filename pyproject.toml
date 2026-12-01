@@ -40,8 +40,8 @@ all = ["google-api-python-client>=2.120", "google-auth-oauthlib>=1.2"]
 sakha = "sakha.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/atnight646-droid/sakha"
-Issues = "https://github.com/atnight646-droid/sakha/issues"
+Homepage = "https://github.com/atnight646-droid/pc-agent-free"
+Issues = "https://github.com/atnight646-droid/pc-agent-free/issues"
 
 [tool.setuptools.packages.find]
 include = ["sakha*"]

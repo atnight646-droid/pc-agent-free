@@ -10,7 +10,8 @@ bundled, no key ever leaves your machine, and every action happens on your PC.
 Everything is local: the memory database, the browser profile, the config, and
 the code it writes for you.
 
-- **Install:** `pip install sakha` &nbsp;·&nbsp; or download the ZIP and run `setup.bat` &nbsp;·&nbsp; or build `sakha.exe` with `build_exe.bat`
+- **Install:** clone the repo and `pip install .` &nbsp;·&nbsp; or download the ZIP and run `setup.bat` &nbsp;·&nbsp; or build `sakha.exe` with `build_exe.bat`
+- **Repo:** <https://github.com/atnight646-droid/pc-agent-free> (MIT, free for everyone)
 - **Make it yours:** rename it, recolour it, change its personality, add your own
   tools as plugins — see [docs/CUSTOMIZE.md](docs/CUSTOMIZE.md)
 - **What's next:** [docs/PLAN.md](docs/PLAN.md) &nbsp;·&nbsp; **changes:** [CHANGELOG.md](CHANGELOG.md)
@@ -51,19 +52,23 @@ the code it writes for you.
 
 ## Install
 
-### Option A — pip (any OS, Python 3.10+)
+### Option A — pip from the repo (any OS, Python 3.10+)
 
 ```bash
-pip install sakha
+git clone https://github.com/atnight646-droid/pc-agent-free.git
+cd pc-agent-free
+pip install .
 playwright install chromium     # one-time browser download
-sakha                        # start the bot
+sakha                            # start the bot
 ```
 
 With Google Drive support:
 
 ```bash
-pip install "sakha[drive]"
+pip install ".[drive]"
 ```
+
+(Not on PyPI yet — install from the repo or the ZIP.)
 
 ### Option B — ZIP (Windows, no Python knowledge needed)
 
