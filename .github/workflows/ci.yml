@@ -29,5 +29,8 @@ jobs:
       - name: Byte-compile every file
         run: python -m compileall -q pc_agent main.py publish.py tests
 
-      - name: Smoke test (registry, files, memory, agent loop, plugins)
+      - name: Smoke test (registry, files, memory, agent loop, plugins, new tools)
         run: python tests/smoke_test.py
+
+      - name: UI test (headless, stubbed tkinter)
+        run: python tests/ui_test.py

@@ -10,6 +10,7 @@ one key in `%APPDATA%\pc-agent\config.json` (or **Settings** in the app).
 ```json
 {
   "bot_name": "Nova",
+  "ui_language": "bn",
   "theme": {
     "accent": "#7c3aed",
     "accent_light": "#c4b5fd",
@@ -27,6 +28,7 @@ one key in `%APPDATA%\pc-agent\config.json` (or **Settings** in the app).
 | Key | What it does |
 |---|---|
 | `bot_name` | Name on the chat window, tray tooltip and bot label |
+| `ui_language` | `en` or `bn` — the language of the app's own buttons and labels |
 | `theme.accent` | Main colour (bot circle, Send button) |
 | `theme.accent_light` | Outline + your own messages |
 | `theme.bg` / `theme.panel` / `theme.input` | Window, transcript and text box colours |
@@ -34,6 +36,8 @@ one key in `%APPDATA%\pc-agent\config.json` (or **Settings** in the app).
 | `theme.emoji` | Draw an emoji inside the bot instead of the drawn face |
 
 Any missing key falls back to the default dark theme. Restart the app to see it.
+In the app, **Settings → Look** gives you four ready presets (Midnight, Violet,
+Forest, Sunset), a colour picker and the emoji field.
 
 ---
 

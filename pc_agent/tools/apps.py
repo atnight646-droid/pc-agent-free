@@ -256,3 +256,98 @@ def uninstall_app(name: str, silent: bool = False) -> dict[str, Any]:
         "command": cmd[:300],
         "note": "uninstaller chalu hoyeche; onno window khuluk ba na, PC screen e dekho.",
     }
+
+
+# ------------------------------------------------------------------ winget
+def _winget_available() -> bool:
+    return shutil.which("winget") is not None
+
+
+def _winget(*args: str, timeout: int = 240) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["winget", *args, "--accept-source-agreements", "--accept-package-agreements"],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+
+
+@tool(
+    "winget_search",
+    "Search the winget catalogue (the Windows package manager) for an app. "
+    "Use it to find the exact package id before installing or uninstalling.",
+    OBJ(
+        {
+            "query": S("App name, e.g. 'vlc'"),
+            "limit": I("Max result lines (default 20)"),
+        },
+        required=["query"],
+    ),
+)
+def winget_search(query: str, limit: int = 20) -> dict[str, Any]:
+    err = _windows_only()
+    if err:
+        return err
+    if not _winget_available():
+        return {"error": "winget nei. Microsoft Store theke 'App Installer' install koro."}
+    res = _winget("search", query)
+    lines = [ln.rstrip() for ln in (res.stdout or "").splitlines() if ln.strip()]
+    return {"query": query, "output": lines[:limit], "note": "Id column tai package id"}
+
+
+@tool(
+    "winget_install",
+    "Install an app with winget. DESTRUCTIVE: it changes what is installed on this PC.",
+    OBJ({"package_id": S("Exact winget package id, e.g. VideoLAN.VLC")}, required=["package_id"]),
+    destructive=True,
+)
+def winget_install(package_id: str) -> dict[str, Any]:
+    err = _windows_only()
+    if err:
+        return err
+    if not _winget_available():
+        return {"error": "winget nei"}
+    res = _winget("install", "--id", package_id.strip(), "--silent", "--exact")
+    return {
+        "package": package_id,
+        "exit_code": res.returncode,
+        "output": (res.stdout + res.stderr)[-1500:],
+    }
+
+
+@tool(
+    "winget_uninstall",
+    "Uninstall an app with winget (by package id or name). DESTRUCTIVE.",
+    OBJ({"target": S("Package id (preferred) or app name")}, required=["target"]),
+    destructive=True,
+)
+def winget_uninstall(target: str) -> dict[str, Any]:
+    err = _windows_only()
+    if err:
+        return err
+    if not _winget_available():
+        return {"error": "winget nei"}
+    res = _winget("uninstall", "--id", target.strip(), "--exact", "--silent")
+    if res.returncode != 0:
+        res = _winget("uninstall", target.strip(), "--silent")
+    return {
+        "target": target,
+        "exit_code": res.returncode,
+        "output": (res.stdout + res.stderr)[-1500:],
+    }
+
+
+@tool(
+    "winget_upgrade_all",
+    "Upgrade every installed app that winget can update. DESTRUCTIVE (changes software).",
+    OBJ({}),
+    destructive=True,
+)
+def winget_upgrade_all() -> dict[str, Any]:
+    err = _windows_only()
+    if err:
+        return err
+    if not _winget_available():
+        return {"error": "winget nei"}
+    res = _winget("upgrade", "--all", "--silent", timeout=900)
+    return {"exit_code": res.returncode, "output": (res.stdout + res.stderr)[-2000:]}

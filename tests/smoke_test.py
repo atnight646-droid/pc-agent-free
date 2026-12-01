@@ -130,6 +130,52 @@ def main() -> int:
     load_plugins(plug_dir)
     check("plugin tool registered", "plug_echo" in REGISTRY and len(REGISTRY) == before + 1)
 
+    # 8. extra tools
+    from pc_agent.tools import extra
+
+    found = extra.search_files(str(tmp), extension="txt", limit=5)
+    check("search_files finds files", found["count"] >= 1, f"{found['count']} hits")
+    zipped = extra.zip_folder(str(messy))
+    check("zip_folder creates an archive", Path(zipped["archive"]).is_file())
+    unzipped = extra.unzip(zipped["archive"], str(tmp / "unzipped"))
+    check("unzip extracts", Path(unzipped["extracted_to"]).is_dir() and unzipped["entries"] >= 1)
+    check("file_info reads a folder", extra.file_info(str(messy))["kind"] == "folder")
+    extra.set_reminder("test reminder", 1)
+    check("reminder is queued", extra.list_reminders()["count"] == 1)
+    check("reminders cancel", extra.cancel_reminders()["cancelled"] == 1)
+
+    # 9. i18n + llm guards
+    from pc_agent.i18n import THEME_PRESETS, examples, make_t
+
+    check("i18n english", make_t("en")("send") == "Send")
+    check("i18n bengali", make_t("bn")("send") == "Pathao")
+    check("i18n falls back", make_t("xx")("send") == "Send")
+    check("example prompts", len(examples("en")) >= 4)
+    check("theme presets", len(THEME_PRESETS) >= 3)
+
+    from pc_agent.llm import Gemini, GeminiError
+
+    try:
+        Gemini("", "gemini-2.5-flash").generate([{"role": "user", "parts": [{"text": "hi"}]}])
+        raised = False
+    except GeminiError:
+        raised = True
+    check("missing key raises GeminiError", raised)
+    chain = Gemini("k", "custom-model")._models()
+    check("model fallback chain", chain[0] == "custom-model" and len(chain) >= 3, str(chain[:3]))
+
+    # 10. agent events + cancel
+    seen: list[str] = []
+    steps["n"] = 0
+    ev_agent = Agent(cfg, mem, on_event=lambda kind, _p: seen.append(kind))
+    ev_agent.gemini.generate = fake_generate
+    ev_agent.ask("events test")
+    check("tool events emitted", "tool_start" in seen and "tool_end" in seen, str(seen))
+
+    cancel_agent = Agent(cfg, mem)
+    cancel_agent.cancel()
+    check("cancel flag sets", cancel_agent.cancelled is True)
+
     print()
     if failures:
         print(f"{len(failures)} FAILED: {', '.join(failures)}")

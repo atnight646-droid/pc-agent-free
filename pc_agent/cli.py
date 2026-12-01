@@ -82,11 +82,27 @@ def main(argv: list[str] | None = None) -> int:
     # ---- normal GUI start ----
     cfg, mem, _ = _bootstrap(cfg)
     from pc_agent.agent import Agent
+    from pc_agent.runtime import set_notifier
     from pc_agent.ui import BotUI
 
     ui = BotUI(cfg, mem, on_quit=mem.close)
-    agent = Agent(cfg, mem, notify=lambda m: ui.events.put(("status", m)), confirm=ui.ask_confirm)
+
+    def _event(kind: str, payload: dict[str, Any]) -> None:
+        if kind == "tool_start":
+            ui.events.put(("tool", f"-> {payload.get('name')} ..."))
+        elif kind == "tool_end":
+            mark = "ok" if payload.get("ok") else ("declined" if payload.get("declined") else "failed")
+            ui.events.put(("tool", f"{mark}: {payload.get('name')}"))
+
+    agent = Agent(
+        cfg,
+        mem,
+        notify=lambda m: ui.events.put(("status", m)),
+        confirm=ui.ask_confirm,
+        on_event=_event,
+    )
     ui.set_agent(agent)
+    set_notifier(lambda msg: ui.events.put(("bot", msg)))
 
     def _cleanup() -> None:
         try:
@@ -105,8 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     ui.quit = quit_and_cleanup  # type: ignore[method-assign]
 
     if not cfg.get("gemini_api_key"):
-        ui.show_chat()
-        ui.open_settings()
+        ui.show_chat()  # the setup wizard opens by itself
 
     ui.run()
     return 0

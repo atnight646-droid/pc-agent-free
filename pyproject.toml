@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pc-agent"
-version = "1.1.0"
+version = "2.0.0"
 description = "Local Gemini-powered desktop assistant for Windows: floating bot, Chrome control, file cleanup, app manager, Google Drive and GitHub tools"
 readme = "README.md"
 requires-python = ">=3.10"

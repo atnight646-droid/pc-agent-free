@@ -22,6 +22,7 @@ from . import browser  # noqa: E402,F401
 from . import code  # noqa: E402,F401
 from . import github  # noqa: E402,F401
 from . import drive  # noqa: E402,F401
+from . import extra  # noqa: E402,F401
 from . import memtools  # noqa: E402,F401
 
 __all__ = ["REGISTRY", "declarations", "names", "tool", "S", "I", "N", "B", "ARR", "OBJ", "Tool"]

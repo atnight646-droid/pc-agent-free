@@ -1,22 +1,25 @@
 """The on-screen bot: floating always-on-top window + tray icon + chat panel.
 
-Colours and the bot's name come from the config, so everyone can make it their
-own::
+Everything visual comes from the config, so everyone can make it their own::
 
     "bot_name": "Nova",
-    "theme": {"accent": "#7c3aed", "accent_light": "#c4b5fd", "bg": "#12081f",
-              "panel": "#1d1030", "input": "#2a1745", "text": "#f5f3ff",
-              "muted": "#8b7aa8", "bot_bg": "#12081f", "emoji": "🦉"}
+    "ui_language": "bn",
+    "theme": {"accent": "#7c3aed", "emoji": "🦉"}
 """
 from __future__ import annotations
 
+import os
 import queue
+import subprocess
+import sys
 import threading
 import tkinter as tk
-from tkinter import messagebox
+from pathlib import Path
+from tkinter import colorchooser, messagebox, ttk
 from typing import Any, Callable
 
-from .config import save_config
+from .config import app_dir, save_config
+from .i18n import THEME_PRESETS, examples, make_t
 
 BOT_SIZE = 92
 
@@ -32,6 +35,23 @@ DEFAULT_THEME: dict[str, str] = {
     "emoji": "",
 }
 
+MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest", "gemini-2.5-pro", "gemini-2.5-flash-lite"]
+LANGS = ["en", "bn"]
+
+
+def _open_folder(path: Path | str) -> None:
+    p = Path(path).expanduser()
+    p.mkdir(parents=True, exist_ok=True)
+    try:
+        if os.name == "nt":
+            os.startfile(str(p))  # type: ignore[attr-defined]
+        elif os.name == "darwin":
+            subprocess.Popen(["open", str(p)])
+        else:
+            subprocess.Popen(["xdg-open", str(p)])
+    except Exception:  # noqa: BLE001
+        pass
+
 
 class BotUI:
     """Owns the tkinter root, the floating bot and the chat window."""
@@ -46,8 +66,10 @@ class BotUI:
         self._drag = {"x": 0, "y": 0, "moved": False}
         self.icon = None
 
+        self.lang: str = str(cfg.get("ui_language") or "en")
+        self.t = make_t(self.lang)
         self.name: str = str(cfg.get("bot_name") or "PC Agent")
-        self.t: dict[str, str] = {**DEFAULT_THEME, **dict(cfg.get("theme") or {})}
+        self.theme: dict[str, str] = {**DEFAULT_THEME, **dict(cfg.get("theme") or {})}
 
         self.root = tk.Tk()
         self.root.withdraw()
@@ -59,9 +81,12 @@ class BotUI:
         if cfg.get("tray", True):
             threading.Thread(target=self._run_tray, daemon=True).start()
 
+        if not cfg.get("gemini_api_key"):
+            self.root.after(500, self.open_wizard)
+
     # ---------------------------------------------------------------- bot
     def _build_bot(self) -> None:
-        t = self.t
+        t = self.theme
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
         pos = self.cfg.get("bot_pos") or f"+{sw - 150}+{sh - 260}"
         self.bot = tk.Toplevel(self.root)
@@ -87,17 +112,15 @@ class BotUI:
             widget.bind("<ButtonRelease-1>", self._drag_end)
             widget.bind("<Button-3>", lambda _e: self._bot_menu())
 
-        self.bot_tip = tk.Label(
-            self.bot, text=self.name, bg=t["bot_bg"], fg=t["accent_light"], font=("Segoe UI", 7)
-        )
+        self.bot_tip = tk.Label(self.bot, text=self.name, bg=t["bot_bg"], fg=t["accent_light"],
+                                font=("Segoe UI", 7))
         self.bot_tip.place(relx=0.5, rely=0.93, anchor="s")
 
     def _drag_start(self, event) -> None:
         self._drag = {"x": event.x_root - self.bot.winfo_x(), "y": event.y_root - self.bot.winfo_y(), "moved": False}
 
     def _drag_move(self, event) -> None:
-        nx, ny = event.x_root - self._drag["x"], event.y_root - self._drag["y"]
-        self.bot.geometry(f"+{nx}+{ny}")
+        self.bot.geometry(f"+{event.x_root - self._drag['x']}+{event.y_root - self._drag['y']}")
         self._drag["moved"] = True
 
     def _drag_end(self, event) -> None:
@@ -112,46 +135,59 @@ class BotUI:
 
     def _bot_menu(self) -> None:
         menu = tk.Menu(self.bot, tearoff=0)
-        menu.add_command(label="Chat kholo", command=self.show_chat)
-        menu.add_command(label="Bot lukao", command=self.bot.withdraw)
-        menu.add_command(label="Settings", command=self.open_settings)
+        menu.add_command(label=self.t("open_chat"), command=self.show_chat)
+        menu.add_command(label=self.t("activity"), command=self.open_activity)
+        menu.add_command(label=self.t("help"), command=self.toggle_examples)
+        menu.add_command(label=self.t("settings"), command=self.open_settings)
         menu.add_separator()
-        menu.add_command(label="Bondho koro", command=self.quit)
+        menu.add_command(label="Hide bot", command=self.bot.withdraw)
+        menu.add_command(label="Quit", command=self.quit)
         menu.tk_popup(self.bot.winfo_pointerx(), self.bot.winfo_pointery())
 
     # --------------------------------------------------------------- chat
     def _build_chat(self) -> None:
-        t = self.t
+        t = self.theme
         self.chat = tk.Toplevel(self.root)
         self.chat.title(self.name)
-        self.chat.geometry("480x640")
+        self.chat.geometry("520x680")
         self.chat.attributes("-topmost", True)
         self.chat.protocol("WM_DELETE_WINDOW", self.chat.withdraw)
         self.chat.configure(bg=t["bg"])
 
         header = tk.Frame(self.chat, bg=t["bg"])
         header.pack(fill="x", padx=10, pady=(10, 4))
-        tk.Label(header, text=self.name, bg=t["bg"], fg=t["text"], font=("Segoe UI", 12, "bold")).pack(side="left")
-        tk.Button(
-            header, text="Settings", command=self.open_settings, bg=t["input"], fg=t["text"],
-            relief="flat", padx=8, pady=2, cursor="hand2",
-        ).pack(side="right")
+        tk.Label(header, text=self.name, bg=t["bg"], fg=t["text"],
+                 font=("Segoe UI", 12, "bold")).pack(side="left")
+        for label, command in (
+            (self.t("settings"), self.open_settings),
+            (self.t("activity"), self.open_activity),
+            (self.t("help"), self.toggle_examples),
+        ):
+            tk.Button(header, text=label, command=command, bg=t["input"], fg=t["text"], relief="flat",
+                      padx=8, pady=2, cursor="hand2").pack(side="right", padx=(6, 0))
 
         body = tk.Frame(self.chat, bg=t["bg"])
         body.pack(fill="both", expand=True, padx=10)
-        self.transcript = tk.Text(
-            body, wrap="word", bg=t["panel"], fg=t["text"], insertbackground=t["text"],
-            relief="flat", padx=10, pady=8, font=("Segoe UI", 10),
-        )
+        self.transcript = tk.Text(body, wrap="word", bg=t["panel"], fg=t["text"], insertbackground=t["text"],
+                                  relief="flat", padx=10, pady=8, font=("Segoe UI", 10))
         scroll = tk.Scrollbar(body, command=self.transcript.yview)
         self.transcript.configure(yscrollcommand=scroll.set, state="disabled")
         self.transcript.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
         self.transcript.tag_configure("user", foreground=t["accent_light"], spacing1=6, spacing3=2)
         self.transcript.tag_configure("bot", foreground=t["text"], spacing1=6, spacing3=6)
+        self.transcript.tag_configure("tool", foreground=t["muted"], font=("Consolas", 8), spacing1=2)
         self.transcript.tag_configure("status", foreground=t["muted"], font=("Segoe UI", 8, "italic"))
 
-        self.status = tk.Label(self.chat, text="ready", bg=t["bg"], fg=t["muted"], anchor="w", font=("Segoe UI", 8))
+        # example prompt chips (hidden until "Examples" is pressed)
+        self.chips = tk.Frame(self.chat, bg=t["bg"])
+        self.chips_label = tk.Label(self.chips, text=self.t("examples_title"), bg=t["bg"], fg=t["muted"],
+                                    font=("Segoe UI", 8), anchor="w")
+        self.chips_label.pack(fill="x", pady=(4, 2))
+        self._fill_chips()
+
+        self.status = tk.Label(self.chat, text=self.t("ready"), bg=t["bg"], fg=t["muted"], anchor="w",
+                               font=("Segoe UI", 8))
         self.status.pack(fill="x", padx=12)
 
         entry_row = tk.Frame(self.chat, bg=t["bg"])
@@ -160,22 +196,52 @@ class BotUI:
                               relief="flat", font=("Segoe UI", 10))
         self.entry.pack(side="left", fill="x", expand=True, ipady=8, padx=(0, 8))
         self.entry.bind("<Return>", lambda _e: self.send())
-        self.send_btn = tk.Button(entry_row, text="Send", command=self.send, bg=t["accent"],
-                                  fg="white", relief="flat", padx=16, pady=6, cursor="hand2")
+        self.entry.bind("<Escape>", lambda _e: self.stop())
+        self.send_btn = tk.Button(entry_row, text=self.t("send"), command=self.send, bg=t["accent"],
+                                  fg="white", relief="flat", padx=14, pady=6, cursor="hand2")
         self.send_btn.pack(side="right")
+        self.stop_btn = tk.Button(entry_row, text=self.t("stop"), command=self.stop, bg=t["input"],
+                                  fg=t["text"], relief="flat", padx=10, pady=6, cursor="hand2",
+                                  state="disabled")
+        self.stop_btn.pack(side="right", padx=(0, 6))
 
         self.chat.withdraw()
-        self._append(
-            "bot",
-            f"Namaskar! Ami {self.name}. File organise, junk clean, app remove, "
-            "Chrome + YouTube, code likhe GitHub e dewa - shob korte pari. Ki kori?",
-        )
+        self._append("bot", self.t("welcome", name=self.name))
+
+    def _fill_chips(self) -> None:
+        t = self.theme
+        for child in self.chips.winfo_children()[1:]:
+            child.destroy()
+        for i, text in enumerate(examples(self.lang)):
+            btn = tk.Button(
+                self.chips, text=text, anchor="w", justify="left", wraplength=430,
+                bg=t["panel"], fg=t["text"], relief="flat", padx=8, pady=3, cursor="hand2",
+                font=("Segoe UI", 8), command=lambda value=text: self._use_example(value),
+            )
+            btn.pack(fill="x", pady=1)
+
+    def _use_example(self, text: str) -> None:
+        self.entry.delete(0, "end")
+        self.entry.insert(0, text)
+        self.toggle_examples()
+        self.entry.focus_set()
+
+    def toggle_examples(self) -> None:
+        if self.chips.winfo_manager():
+            self.chips.pack_forget()
+        else:
+            self.chips.pack(fill="x", padx=10, before=self.status)
 
     # ------------------------------------------------------------- helpers
     def _append(self, tag: str, text: str) -> None:
         self.transcript.configure(state="normal")
-        prefix = {"user": "Tumi: ", "bot": f"{self.name}: ", "status": ""}.get(tag, "")
-        self.transcript.insert("end", prefix + text + "\n", tag)
+        if tag == "tool":
+            self.transcript.insert("end", "  " + text + "\n", tag)
+        elif tag == "status":
+            self.transcript.insert("end", text + "\n", tag)
+        else:
+            prefix = f"{self.t('you')}: " if tag == "user" else f"{self.name}: "
+            self.transcript.insert("end", prefix + text + "\n", tag)
         self.transcript.configure(state="disabled")
         self.transcript.see("end")
 
@@ -202,7 +268,8 @@ class BotUI:
         self._append("user", text)
         self.busy = True
         self.send_btn.configure(state="disabled")
-        self.status.configure(text="bhabchi...")
+        self.stop_btn.configure(state="normal")
+        self.status.configure(text=self.t("thinking"))
 
         def worker() -> None:
             try:
@@ -215,6 +282,12 @@ class BotUI:
 
         threading.Thread(target=worker, daemon=True).start()
 
+    def stop(self) -> None:
+        if not self.busy or self.agent is None:
+            return
+        self.agent.cancel()
+        self.status.configure(text=self.t("stopping"))
+
     # ----------------------------------------------------------- event loop
     def _pump(self) -> None:
         try:
@@ -223,16 +296,23 @@ class BotUI:
                 kind = ev[0]
                 if kind == "bot":
                     self._append("bot", ev[1])
+                elif kind == "tool":
+                    self._append("tool", ev[1])
                 elif kind == "status":
                     self.status.configure(text=ev[1])
                 elif kind == "busy":
                     self.busy = bool(ev[1])
-                    self.send_btn.configure(state="normal" if not ev[1] else "disabled")
+                    self.send_btn.configure(state="disabled" if ev[1] else "normal")
+                    self.stop_btn.configure(state="normal" if ev[1] else "disabled")
                     if not ev[1]:
-                        self.status.configure(text="ready")
+                        self.status.configure(text=self.t("ready"))
                 elif kind == "confirm":
                     _, prompt, done, box = ev
-                    box["ok"] = messagebox.askyesno(f"{self.name} - confirm", prompt, parent=self.root)
+                    box["ok"] = messagebox.askyesno(
+                        self.t("confirm_title", name=self.name),
+                        prompt + "\n\n" + self.t("confirm_note"),
+                        parent=self.root,
+                    )
                     done.set()
                 elif kind == "show_chat":
                     self.show_chat()
@@ -243,6 +323,8 @@ class BotUI:
                         self.bot.deiconify()
                 elif kind == "settings":
                     self.open_settings()
+                elif kind == "activity":
+                    self.open_activity()
                 elif kind == "quit":
                     self.quit()
         except queue.Empty:
@@ -273,16 +355,17 @@ class BotUI:
 
         img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
-        d.ellipse((2, 2, 62, 62), fill=(*hex_rgb(self.t["accent"]), 255))
+        d.ellipse((2, 2, 62, 62), fill=(*hex_rgb(self.theme["accent"]), 255))
         d.ellipse((18, 20, 30, 32), fill="white")
         d.ellipse((36, 20, 48, 32), fill="white")
         d.arc((18, 30, 48, 52), start=20, end=160, fill="white", width=4)
 
         menu = pystray.Menu(
-            pystray.MenuItem("Chat kholo", lambda: self.events.put(("show_chat",)), default=True),
-            pystray.MenuItem("Bot dekhao / lukao", lambda: self.events.put(("toggle_bot",))),
+            pystray.MenuItem("Open chat", lambda: self.events.put(("show_chat",)), default=True),
+            pystray.MenuItem("Show / hide bot", lambda: self.events.put(("toggle_bot",))),
+            pystray.MenuItem("Activity", lambda: self.events.put(("activity",))),
             pystray.MenuItem("Settings", lambda: self.events.put(("settings",))),
-            pystray.MenuItem("Bondho koro", lambda: self.events.put(("quit",))),
+            pystray.MenuItem("Quit", lambda: self.events.put(("quit",))),
         )
         self.icon = pystray.Icon("pc-agent", img, self.name, menu)
         try:
@@ -290,62 +373,256 @@ class BotUI:
         except Exception:  # noqa: BLE001
             pass
 
+    # ------------------------------------------------------- setup wizard
+    def open_wizard(self) -> None:
+        t, th = self.t, self.theme
+        win = tk.Toplevel(self.chat)
+        win.title(t("wiz_title", name=self.name))
+        win.geometry("540x430")
+        win.attributes("-topmost", True)
+        win.configure(bg=th["bg"])
+
+        tk.Label(win, text=t("wiz_title", name=self.name), bg=th["bg"], fg=th["text"],
+                 font=("Segoe UI", 14, "bold")).pack(anchor="w", padx=18, pady=(18, 6))
+        tk.Label(win, text=t("wiz_body"), bg=th["bg"], fg=th["muted"], justify="left",
+                 font=("Segoe UI", 9), wraplength=480).pack(anchor="w", padx=18)
+
+        tk.Label(win, text=t("f_gemini_key"), bg=th["bg"], fg=th["text"], font=("Segoe UI", 9),
+                 anchor="w").pack(fill="x", padx=18, pady=(14, 0))
+        key_entry = tk.Entry(win, bg=th["input"], fg=th["text"], insertbackground=th["text"],
+                             relief="flat", show="*")
+        key_entry.pack(fill="x", padx=18, ipady=6)
+
+        tk.Label(win, text=t("f_model"), bg=th["bg"], fg=th["text"], font=("Segoe UI", 9),
+                 anchor="w").pack(fill="x", padx=18, pady=(10, 0))
+        model_var = tk.StringVar(value=str(self.cfg.get("gemini_model") or MODELS[0]))
+        ttk.Combobox(win, textvariable=model_var, values=MODELS).pack(fill="x", padx=18)
+
+        status = tk.Label(win, text="", bg=th["bg"], fg=th["muted"], font=("Segoe UI", 8))
+        status.pack(anchor="w", padx=18, pady=6)
+
+        def finish() -> None:
+            key = key_entry.get().strip()
+            if not key:
+                status.configure(text="key dao")
+                return
+            status.configure(text="testing...")
+            win.update_idletasks()
+            from .llm import Gemini
+
+            try:
+                reply = Gemini(key, model_var.get().strip() or MODELS[0]).ping()
+            except Exception as exc:  # noqa: BLE001
+                status.configure(text=str(exc)[:160])
+                return
+            self.cfg["gemini_api_key"] = key
+            self.cfg["gemini_model"] = model_var.get().strip() or MODELS[0]
+            save_config(self.cfg)
+            if self.agent is not None:
+                from .llm import Gemini as G
+
+                self.agent.gemini = G(key, self.cfg["gemini_model"], on_retry=self.agent.notify)
+            messagebox.showinfo(self.name, t("key_ok", reply=reply[:60]), parent=win)
+            win.destroy()
+
+        btns = tk.Frame(win, bg=th["bg"])
+        btns.pack(fill="x", padx=18, pady=10)
+        tk.Button(btns, text=t("wiz_go"), command=finish, bg=th["accent"], fg="white", relief="flat",
+                  padx=16, pady=6, cursor="hand2").pack(side="right")
+        tk.Button(btns, text=t("wiz_skip"), command=win.destroy, bg=th["input"], fg=th["text"],
+                  relief="flat", padx=12, pady=6, cursor="hand2").pack(side="right", padx=8)
+
     # ---------------------------------------------------------- settings
     def open_settings(self) -> None:
-        t = self.t
+        t, th = self.t, self.theme
         win = tk.Toplevel(self.chat)
-        win.title(f"{self.name} - Settings")
-        win.geometry("580x560")
+        win.title(f"{self.name} - {t('settings')}")
+        win.geometry("620x560")
         win.attributes("-topmost", True)
-        win.configure(bg=t["bg"])
+        win.configure(bg=th["bg"])
 
-        fields = [
-            ("gemini_api_key", "Gemini API key (free: aistudio.google.com/apikey)", True),
-            ("gemini_model", "Gemini model", False),
-            ("github_token", "GitHub token (scope: repo)", True),
-            ("github_owner", "GitHub username (optional)", False),
-            ("google_drive_credentials", "Drive credentials.json path (optional)", False),
-            ("workspace_dir", "Workspace folder for generated code", False),
-            ("plugins_dir", "Plugins folder (your own tools)", False),
-            ("bot_name", "Bot name", False),
-        ]
-        entries: dict[str, tk.Entry] = {}
-        row = 0
-        for key, label, secret in fields:
-            tk.Label(win, text=label, bg=t["bg"], fg=t["text"], anchor="w",
-                     font=("Segoe UI", 9)).grid(row=row, column=0, sticky="w", padx=14, pady=(8, 0))
-            row += 1
-            ent = tk.Entry(win, bg=t["input"], fg=t["text"], insertbackground=t["text"], relief="flat",
-                           show="*" if secret else "")
+        style = ttk.Style(win)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+        style.configure("TNotebook", background=th["bg"], borderwidth=0)
+        style.configure("TNotebook.Tab", background=th["input"], foreground=th["text"], padding=(12, 5))
+        style.map("TNotebook.Tab", background=[("selected", th["accent"])],
+                  foreground=[("selected", "white")])
+
+        nb = ttk.Notebook(win)
+        nb.pack(fill="both", expand=True, padx=12, pady=12)
+
+        def page() -> tk.Frame:
+            frame = tk.Frame(nb, bg=th["bg"])
+            frame.columnconfigure(0, weight=1)
+            return frame
+
+        def field(parent: tk.Frame, row: int, key: str, label: str, secret: bool = False) -> tk.Entry:
+            tk.Label(parent, text=label, bg=th["bg"], fg=th["text"], anchor="w",
+                     font=("Segoe UI", 9)).grid(row=row, column=0, sticky="w", padx=10, pady=(8, 0))
+            ent = tk.Entry(parent, bg=th["input"], fg=th["text"], insertbackground=th["text"],
+                           relief="flat", show="*" if secret else "")
             ent.insert(0, str(self.cfg.get(key, "")))
-            ent.grid(row=row, column=0, sticky="ew", padx=14, ipady=5)
+            ent.grid(row=row + 1, column=0, sticky="ew", padx=10, ipady=5)
             entries[key] = ent
-            row += 1
+            return ent
 
-        tk.Label(win, text="Persona / extra instructions (the bot follows this)", bg=t["bg"],
-                 fg=t["text"], anchor="w", font=("Segoe UI", 9)).grid(row=row, column=0, sticky="w",
-                                                                     padx=14, pady=(8, 0))
-        row += 1
-        persona = tk.Text(win, height=4, bg=t["input"], fg=t["text"], insertbackground=t["text"],
-                          relief="flat", font=("Segoe UI", 9), wrap="word")
+        entries: dict[str, tk.Entry] = {}
+
+        # --- Keys
+        keys_tab = page()
+        field(keys_tab, 0, "gemini_api_key", t("f_gemini_key"), secret=True)
+        tk.Label(keys_tab, text=t("f_model"), bg=th["bg"], fg=th["text"], anchor="w",
+                 font=("Segoe UI", 9)).grid(row=2, column=0, sticky="w", padx=10, pady=(8, 0))
+        model_var = tk.StringVar(value=str(self.cfg.get("gemini_model") or MODELS[0]))
+        ttk.Combobox(keys_tab, textvariable=model_var, values=MODELS).grid(row=3, column=0, sticky="ew", padx=10)
+        field(keys_tab, 4, "github_token", t("f_github"), secret=True)
+        field(keys_tab, 6, "github_owner", t("f_github_owner"))
+        field(keys_tab, 8, "google_drive_credentials", t("f_drive"))
+        tk.Label(keys_tab, text=t("key_note"), bg=th["bg"], fg=th["muted"],
+                 font=("Segoe UI", 8)).grid(row=10, column=0, sticky="w", padx=10, pady=8)
+        nb.add(keys_tab, text=t("tab_keys"))
+
+        # --- Behaviour
+        beh_tab = page()
+        tk.Label(beh_tab, text=t("f_persona"), bg=th["bg"], fg=th["text"], anchor="w",
+                 font=("Segoe UI", 9)).grid(row=0, column=0, sticky="w", padx=10, pady=(8, 0))
+        persona = tk.Text(beh_tab, height=5, bg=th["input"], fg=th["text"], insertbackground=th["text"],
+                          relief="flat", wrap="word", font=("Segoe UI", 9))
         persona.insert("1.0", str(self.cfg.get("persona", "")))
-        persona.grid(row=row, column=0, sticky="ew", padx=14)
-        row += 1
-        win.columnconfigure(0, weight=1)
+        persona.grid(row=1, column=0, sticky="ew", padx=10)
 
+        confirm_var = tk.BooleanVar(value=bool(self.cfg.get("confirm_destructive", True)))
+        tk.Checkbutton(beh_tab, text=t("f_confirm"), variable=confirm_var, bg=th["bg"], fg=th["text"],
+                       selectcolor=th["input"], activebackground=th["bg"], activeforeground=th["text"],
+                       anchor="w").grid(row=2, column=0, sticky="w", padx=10, pady=(10, 0))
+        tray_var = tk.BooleanVar(value=bool(self.cfg.get("tray", True)))
+        tk.Checkbutton(beh_tab, text=t("f_tray"), variable=tray_var, bg=th["bg"], fg=th["text"],
+                       selectcolor=th["input"], activebackground=th["bg"], activeforeground=th["text"],
+                       anchor="w").grid(row=3, column=0, sticky="w", padx=10)
+
+        tk.Label(beh_tab, text=t("f_steps"), bg=th["bg"], fg=th["text"], anchor="w",
+                 font=("Segoe UI", 9)).grid(row=4, column=0, sticky="w", padx=10, pady=(8, 0))
+        steps_var = tk.IntVar(value=int(self.cfg.get("max_tool_steps") or 12))
+        ttk.Spinbox(beh_tab, from_=1, to=40, textvariable=steps_var).grid(row=5, column=0, sticky="w", padx=10)
+
+        tk.Label(beh_tab, text=t("f_lang"), bg=th["bg"], fg=th["text"], anchor="w",
+                 font=("Segoe UI", 9)).grid(row=6, column=0, sticky="w", padx=10, pady=(8, 0))
+        lang_var = tk.StringVar(value=self.lang)
+        ttk.Combobox(beh_tab, textvariable=lang_var, values=LANGS, width=8).grid(row=7, column=0,
+                                                                                sticky="w", padx=10)
+        nb.add(beh_tab, text=t("tab_behaviour"))
+
+        # --- Look
+        look_tab = page()
+        field(look_tab, 0, "bot_name", t("f_name"))
+
+        tk.Label(look_tab, text=t("f_accent"), bg=th["bg"], fg=th["text"], anchor="w",
+                 font=("Segoe UI", 9)).grid(row=2, column=0, sticky="w", padx=10, pady=(8, 0))
+        accent_row = tk.Frame(look_tab, bg=th["bg"])
+        accent_row.grid(row=3, column=0, sticky="ew", padx=10)
+        accent_row.columnconfigure(0, weight=1)
+        accent_entry = tk.Entry(accent_row, bg=th["input"], fg=th["text"], insertbackground=th["text"],
+                                relief="flat")
+        accent_entry.insert(0, self.theme["accent"])
+        accent_entry.grid(row=0, column=0, sticky="ew", ipady=5)
+        entries["accent"] = accent_entry
+
+        def pick_colour() -> None:
+            chosen = colorchooser.askcolor(color=accent_entry.get() or "#1d4ed8", parent=win)
+            if chosen and chosen[1]:
+                accent_entry.delete(0, "end")
+                accent_entry.insert(0, chosen[1])
+
+        tk.Button(accent_row, text="...", command=pick_colour, bg=th["input"], fg=th["text"],
+                  relief="flat", padx=8).grid(row=0, column=1, padx=(6, 0))
+
+        tk.Label(look_tab, text=t("f_emoji"), bg=th["bg"], fg=th["text"], anchor="w",
+                 font=("Segoe UI", 9)).grid(row=4, column=0, sticky="w", padx=10, pady=(8, 0))
+        emoji_entry = tk.Entry(look_tab, bg=th["input"], fg=th["text"], insertbackground=th["text"],
+                               relief="flat")
+        emoji_entry.insert(0, str(self.theme.get("emoji", "")))
+        emoji_entry.grid(row=5, column=0, sticky="ew", padx=10, ipady=5)
+
+        tk.Label(look_tab, text=t("preset"), bg=th["bg"], fg=th["text"], anchor="w",
+                 font=("Segoe UI", 9)).grid(row=6, column=0, sticky="w", padx=10, pady=(10, 4))
+        preset_row = tk.Frame(look_tab, bg=th["bg"])
+        preset_row.grid(row=7, column=0, sticky="w", padx=10)
+
+        chosen_preset: dict[str, str] = {}
+
+        def apply_preset(name: str) -> None:
+            chosen_preset.clear()
+            chosen_preset.update(THEME_PRESETS[name])
+            entries["accent"].delete(0, "end")
+            entries["accent"].insert(0, THEME_PRESETS[name]["accent"])
+
+        for name in THEME_PRESETS:
+            tk.Button(preset_row, text=name, command=lambda n=name: apply_preset(n), bg=th["input"],
+                      fg=th["text"], relief="flat", padx=10, pady=3, cursor="hand2").pack(side="left", padx=3)
+        nb.add(look_tab, text=t("tab_look"))
+
+        # --- Advanced
+        adv_tab = page()
+        field(adv_tab, 0, "workspace_dir", t("f_workspace"))
+        field(adv_tab, 2, "plugins_dir", t("f_plugins"))
+        field(adv_tab, 4, "browser_profile_dir", t("f_profile"))
+        field(adv_tab, 6, "browser_channel", t("f_channel"))
+
+        row_btns = tk.Frame(adv_tab, bg=th["bg"])
+        row_btns.grid(row=8, column=0, sticky="w", padx=10, pady=10)
+        tk.Button(row_btns, text=t("open_config"), command=lambda: _open_folder(app_dir()),
+                  bg=th["input"], fg=th["text"], relief="flat", padx=10, pady=4,
+                  cursor="hand2").pack(side="left", padx=(0, 6))
+        tk.Button(row_btns, text=t("open_plugins"),
+                  command=lambda: _open_folder(entries["plugins_dir"].get() or (Path.home() / "PC-Agent" / "plugins")),
+                  bg=th["input"], fg=th["text"], relief="flat", padx=10, pady=4,
+                  cursor="hand2").pack(side="left", padx=6)
+
+        def clear_chat() -> None:
+            self.memory.clear_messages()
+            self.transcript.configure(state="normal")
+            self.transcript.delete("1.0", "end")
+            self.transcript.configure(state="disabled")
+            self._append("status", t("chat_cleared"))
+
+        tk.Button(adv_tab, text=t("clear_chat"), command=clear_chat, bg=th["input"], fg=th["text"],
+                  relief="flat", padx=10, pady=4, cursor="hand2").grid(row=9, column=0, sticky="w", padx=10)
+        nb.add(adv_tab, text=t("tab_advanced"))
+
+        # --- footer buttons
         def save() -> None:
             for key, ent in entries.items():
+                if key == "accent":
+                    continue
                 self.cfg[key] = ent.get().strip()
+            self.cfg["gemini_model"] = model_var.get().strip() or MODELS[0]
             self.cfg["persona"] = persona.get("1.0", "end").strip()
+            self.cfg["confirm_destructive"] = bool(confirm_var.get())
+            self.cfg["tray"] = bool(tray_var.get())
+            try:
+                self.cfg["max_tool_steps"] = int(steps_var.get())
+            except (tk.TclError, ValueError):
+                self.cfg["max_tool_steps"] = 12
+            self.cfg["ui_language"] = lang_var.get().strip() or "en"
+            theme = dict(self.cfg.get("theme") or {})
+            theme.update(chosen_preset)
+            accent = entries["accent"].get().strip()
+            if accent.startswith("#") and len(accent) == 7:
+                theme["accent"] = accent
+            theme["emoji"] = emoji_entry.get().strip()
+            self.cfg["theme"] = theme
             save_config(self.cfg)
             if self.agent is not None:
                 from .llm import Gemini
 
-                self.agent.gemini = Gemini(
-                    self.cfg["gemini_api_key"], self.cfg.get("gemini_model") or "gemini-2.5-flash"
-                )
+                self.agent.gemini = Gemini(self.cfg["gemini_api_key"], self.cfg["gemini_model"],
+                                           on_retry=self.agent.notify)
+                self.agent.max_steps = int(self.cfg["max_tool_steps"])
                 self.agent.reload_prompt()
-            messagebox.showinfo(self.name, "Save hoye geche. Bot name / theme change korte app restart koro.", parent=win)
+            messagebox.showinfo(self.name, t("saved"), parent=win)
             win.destroy()
 
         def test_key() -> None:
@@ -353,20 +630,42 @@ class BotUI:
 
             try:
                 reply = Gemini(entries["gemini_api_key"].get().strip(),
-                               entries["gemini_model"].get().strip() or "gemini-2.5-flash").ping()
-                messagebox.showinfo(self.name, f"Key kaj korche. Reply: {reply[:80]}", parent=win)
+                               model_var.get().strip() or MODELS[0]).ping()
+                messagebox.showinfo(self.name, t("key_ok", reply=reply[:60]), parent=win)
             except Exception as exc:  # noqa: BLE001
-                messagebox.showerror(self.name, f"Key test fail:\n{exc}", parent=win)
+                messagebox.showerror(self.name, t("key_fail", error=str(exc)[:300]), parent=win)
 
-        btns = tk.Frame(win, bg=t["bg"])
-        btns.grid(row=row, column=0, sticky="ew", padx=14, pady=14)
-        tk.Button(btns, text="Save", command=save, bg=t["accent"], fg="white", relief="flat",
+        footer = tk.Frame(win, bg=th["bg"])
+        footer.pack(fill="x", padx=12, pady=(0, 12))
+        tk.Button(footer, text=t("save"), command=save, bg=th["accent"], fg="white", relief="flat",
                   padx=16, pady=6, cursor="hand2").pack(side="right")
-        tk.Button(btns, text="Test key", command=test_key, bg=t["input"], fg=t["text"], relief="flat",
-                  padx=12, pady=6, cursor="hand2").pack(side="right", padx=8)
-        tk.Label(win, text="Key shudhu tomar PC te thake, kono server e jay na.", bg=t["bg"],
-                 fg=t["muted"], font=("Segoe UI", 8)).grid(row=row + 1, column=0, sticky="w",
-                                                           padx=14, pady=(0, 10))
+        tk.Button(footer, text=t("test_key"), command=test_key, bg=th["input"], fg=th["text"],
+                  relief="flat", padx=12, pady=6, cursor="hand2").pack(side="right", padx=8)
+        tk.Button(footer, text=t("cancel"), command=win.destroy, bg=th["input"], fg=th["text"],
+                  relief="flat", padx=12, pady=6, cursor="hand2").pack(side="left")
+
+    # ---------------------------------------------------------- activity
+    def open_activity(self) -> None:
+        t, th = self.t, self.theme
+        win = tk.Toplevel(self.chat)
+        win.title(f"{self.name} - {t('act_title')}")
+        win.geometry("560x420")
+        win.attributes("-topmost", True)
+        win.configure(bg=th["bg"])
+
+        box = tk.Text(win, bg=th["panel"], fg=th["text"], relief="flat", wrap="word",
+                      padx=10, pady=8, font=("Consolas", 9))
+        box.pack(fill="both", expand=True, padx=10, pady=10)
+
+        actions = self.memory.recent_actions(40)
+        if not actions:
+            box.insert("1.0", t("act_empty"))
+        else:
+            for a in actions:
+                box.insert("end", f"{a['at']}  {a['tool']}\n")
+                box.insert("end", f"    {str(a['args'])[:160]}\n")
+                box.insert("end", f"    -> {str(a['result'])[:220]}\n\n")
+        box.configure(state="disabled")
 
     # ---------------------------------------------------------------- quit
     def quit(self) -> None:

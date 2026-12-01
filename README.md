@@ -8,9 +8,10 @@ bundled, no key ever leaves your machine, and every action happens on your PC.
 Everything is local: the memory database, the browser profile, the config, and
 the code it writes for you.
 
-- **Install:** `pip install pc-agent` &nbsp;·&nbsp; or download the ZIP and run `setup.bat`
+- **Install:** `pip install pc-agent` &nbsp;·&nbsp; or download the ZIP and run `setup.bat` &nbsp;·&nbsp; or build `pc-agent.exe` with `build_exe.bat`
 - **Make it yours:** rename it, recolour it, change its personality, add your own
   tools as plugins — see [docs/CUSTOMIZE.md](docs/CUSTOMIZE.md)
+- **What's next:** [docs/PLAN.md](docs/PLAN.md) &nbsp;·&nbsp; **changes:** [CHANGELOG.md](CHANGELOG.md)
 
 ---
 
@@ -18,18 +19,31 @@ the code it writes for you.
 
 | Area | Tools |
 |---|---|
-| **Files** | organise a messy folder into Images / Documents / Videos / Audio / Archives / Code / Installers, find duplicates by content hash, delete junk (`.tmp`, `.log`, old installers) with a dry-run first, show disk usage, list the biggest files |
+| **Files** | organise a messy folder into Images / Documents / Videos / Audio / Archives / Code / Installers, find duplicates by content hash, delete junk (`.tmp`, `.log`, old installers) with a dry-run first, search files by name/type/size, zip and unzip, show disk usage, list the biggest files |
 | **Cleanup** | empty the Windows Recycle Bin, remove extra/old files by extension, age or size |
-| **Apps** | list installed programs (from the registry), launch any app, close a running app, **uninstall** an unwanted app |
+| **Apps** | list installed programs, launch any app, close a running app, **uninstall** an unwanted app — through the app's own uninstaller or `winget`, and update everything with `winget upgrade --all` |
 | **Chrome** | a real Chrome window driven by Playwright — open a site, read the page text, click, type, screenshot, go back. Keeps your own logins, so Gmail / Drive / YouTube stay signed in |
 | **YouTube** | search and get the top results with links and view counts |
 | **Online compiler** | paste code into onecompiler.com in Chrome, press Run, read the output back |
 | **Coding** | write source files, run them locally (Python, Node, Bash, PowerShell, CMD) |
 | **GitHub** | create a **public** repo and push files — one command publishes the code it just wrote for you |
 | **Google Drive** | list, search, upload, download, create folders, trash, empty trash, quota |
+| **Everyday** | clipboard read/write, full-screen screenshots, open any file or folder, timed reminders that pop on screen |
 | **Memory** | SQLite database on your PC: chat history, long-term notes, action log |
 
-43 tools ship in the box, and you can add more without touching the source.
+58 tools ship in the box, and you can add more without touching the source.
+
+### Built to be friendly
+
+- **Setup wizard** on first run — paste your free key, press *Test & save*, done.
+- **You can see it working:** every tool call appears in the chat
+  (`-> organize_folder ...` then `ok: organize_folder`).
+- **Stop** button (`Esc`) cancels a request mid-way.
+- **Example chips** — eight ready prompts, one tap to try.
+- **Activity window** — exactly what the bot did, with arguments and results.
+- **English or Bengali** window labels, four colour presets, your own bot name.
+- **Free-tier safe:** rate limits are retried with backoff and the call falls back
+  through other Gemini models instead of failing.
 
 ---
 
@@ -56,6 +70,16 @@ pip install "pc-agent[drive]"
 3. Double-click **`setup.bat`** (once).
 4. Double-click **`run.bat`**.
 
+### Option C — single .exe (no Python on the target PC)
+
+```
+build_exe.bat
+```
+
+Builds `dist\pc-agent.exe` with PyInstaller. The exe still needs Playwright's
+Chromium for the browser tools (`python -m playwright install chromium`), or an
+installed Google Chrome with `"browser_channel": "chrome"`.
+
 Either way the bot appears in the bottom-right corner, a tray icon appears next to
 the clock, and the Settings window opens on first run.
 
@@ -79,8 +103,13 @@ Check the whole setup any time with `pc-agent --check`.
 
 - **Click the bot** → chat window opens.
 - **Drag the bot** anywhere; its position is remembered.
-- **Right-click the bot** or the tray icon → show/hide, settings, quit.
+- **Right-click the bot** or the tray icon → chat, activity, examples, settings, quit.
+- **Examples** button → tap a ready-made prompt, edit it, send.
+- **Stop** (or `Esc`) → cancel the running request.
 - Type in Bengali, Banglish, Hindi or English — it replies in the same language.
+
+The first run opens a wizard: paste your Gemini key, press **Test & save**. Nothing
+else is required to start using it.
 
 Try:
 
@@ -183,34 +212,40 @@ and pushes every file. Running it again updates the same repo.
 ```
 main.py                     thin wrapper -> pc_agent.cli
 publish.py                  one-step publisher to your own GitHub repo
+build_exe.bat               build a single pc-agent.exe with PyInstaller
 pyproject.toml              pip packaging + `pc-agent` command
 pc_agent/
   cli.py                    argument parsing, startup, --check
   config.py                 local config + secrets
   memory.py                 SQLite memory
-  llm.py                    Gemini REST client
-  agent.py                  function-calling loop + confirmations
+  llm.py                    Gemini client: retries, model fallback
+  agent.py                  function-calling loop, events, cancel, confirmations
+  i18n.py                   window labels (English / Bengali), theme presets
   plugins.py                loads your own tools from a folder
-  runtime.py                shared config/memory holder
-  ui.py                     floating bot, chat window, tray icon, settings
+  runtime.py                shared config/memory/notifier holder
+  ui.py                     floating bot, chat, tray, wizard, tabbed settings
   tools/
     registry.py             tool decorator + schema helpers
     files.py                organise / duplicates / delete / disk
-    apps.py                 list / launch / close / uninstall
+    apps.py                 list / launch / close / uninstall / winget
     browser.py              Playwright Chrome + YouTube + online compiler
     code.py                 run_code, write_code_file, read_file_text
+    extra.py                search, zip, clipboard, screenshots, reminders
     github.py               create repo, push files, publish_code
     drive.py                Google Drive
     memtools.py             remember / recall / action log
 examples/plugins/           ready-made plugin examples
 docs/CUSTOMIZE.md           rename, recolour, persona, plugins, new model
-tests/smoke_test.py         18 checks, no API key needed
+docs/PLAN.md                roadmap: what is next and why
+tests/smoke_test.py         45 checks, no API key needed
+tests/ui_test.py            14 checks, headless UI test
 ```
 
 Run the tests any time:
 
 ```bash
 python tests/smoke_test.py
+python tests/ui_test.py
 ```
 
 ---
