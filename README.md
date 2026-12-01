@@ -52,6 +52,20 @@ Press **Test key** in Settings to confirm the Gemini key works.
 
 ---
 
+## Publish this project to your own GitHub repo
+
+Repo creation needs a token with the **`repo`** scope — that has to be *your* token,
+not one bundled here.
+
+1. <https://github.com/settings/tokens> → *Generate new token (classic)* → tick **`repo`**.
+2. Put it in **Settings → GitHub token** (or set the `GITHUB_TOKEN` environment variable).
+3. Run `publish.bat` (or `python publish.py`).
+
+It creates a **public** repo called `pc-agent` (or `python publish.py other-name`) and
+pushes every file. Running it again updates the same repo.
+
+---
+
 ## Using it
 
 - **Click the bot** → chat window opens.
@@ -100,6 +114,7 @@ amar PC te kono bekar app ache? list koro
 
 ```
 main.py                     entry point
+publish.py                  one-step publisher to your own GitHub repo
 pc_agent/
   config.py                 local config + secrets
   memory.py                 SQLite memory
