@@ -76,6 +76,7 @@ def main() -> int:
 
     who = gh.github_whoami()
     print(f"Logged in as {who['login']}")
+    print(f"Target     : https://github.com/{who['login']}/{repo}")
 
     try:
         created = gh.github_create_repo(repo, description=DESCRIPTION, private=False, auto_init=True)

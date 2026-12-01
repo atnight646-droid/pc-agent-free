@@ -105,6 +105,17 @@ def github_create_repo(name: str, description: str = "", private: bool = False, 
 )
 def github_push_files(repo: str, files: list[dict[str, str]], message: str = "update from pc-agent", branch: str = "main") -> dict[str, Any]:
     full = repo if "/" in repo else f"{_owner()}/{repo}"
+
+    # A brand new repo has no commits and no branch yet: the first file must be
+    # written without a "branch" field, which is what creates the default branch.
+    empty = False
+    try:
+        commits = _call("GET", f"/repos/{full}/commits", params={"per_page": 1})
+        empty = not commits
+    except RuntimeError as exc:
+        if "409" in str(exc) or "empty" in str(exc).lower():
+            empty = True
+
     written: list[str] = []
     for item in files:
         path = str(item.get("path", "")).lstrip("/")
@@ -112,20 +123,30 @@ def github_push_files(repo: str, files: list[dict[str, str]], message: str = "up
         if not path:
             continue
         sha = None
-        try:
-            existing = _call("GET", f"/repos/{full}/contents/{path}", params={"ref": branch})
-            if isinstance(existing, dict):
-                sha = existing.get("sha")
-        except RuntimeError:
-            sha = None
+        if not empty:
+            try:
+                existing = _call("GET", f"/repos/{full}/contents/{path}", params={"ref": branch})
+                if isinstance(existing, dict):
+                    sha = existing.get("sha")
+            except RuntimeError:
+                sha = None
         body: dict[str, Any] = {
             "message": message,
             "content": base64.b64encode(content.encode("utf-8")).decode("ascii"),
-            "branch": branch,
         }
+        if not empty:
+            body["branch"] = branch
         if sha:
             body["sha"] = sha
-        _call("PUT", f"/repos/{full}/contents/{path}", json=body)
+        try:
+            _call("PUT", f"/repos/{full}/contents/{path}", json=body)
+        except RuntimeError:
+            if "branch" in body:
+                body.pop("branch", None)
+                _call("PUT", f"/repos/{full}/contents/{path}", json=body)
+            else:
+                raise
+        empty = False
         written.append(path)
     return {"repo": full, "branch": branch, "files_written": written, "url": f"https://github.com/{full}"}
 

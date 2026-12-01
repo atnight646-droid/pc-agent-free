@@ -176,6 +176,29 @@ def main() -> int:
     cancel_agent.cancel()
     check("cancel flag sets", cancel_agent.cancelled is True)
 
+    # 11. pushing to a brand new (empty) repo: first file must omit "branch"
+    from pc_agent.tools import github as gh
+
+    cfg["github_token"] = "test"
+    cfg["github_owner"] = "me"
+    calls: list[tuple] = []
+
+    def fake_call(method, path, **kw):
+        calls.append((method, path, kw.get("json")))
+        if method == "GET" and path.endswith("/commits"):
+            return []
+        if method == "GET":
+            raise RuntimeError("GitHub 404: Not Found")
+        return {"ok": True}
+
+    gh._call = fake_call  # type: ignore[assignment]
+    result = gh.github_push_files("demo", [{"path": "a.txt", "content": "hi"},
+                                           {"path": "b.txt", "content": "yo"}])
+    puts = [c for c in calls if c[0] == "PUT"]
+    check("empty repo: first write has no branch", "branch" not in (puts[0][2] or {}))
+    check("empty repo: later writes use the branch", (puts[1][2] or {}).get("branch") == "main")
+    check("push reports the files", len(result["files_written"]) == 2)
+
     print()
     if failures:
         print(f"{len(failures)} FAILED: {', '.join(failures)}")
