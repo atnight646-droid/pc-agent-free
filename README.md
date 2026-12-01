@@ -2,11 +2,15 @@
 
 A local, API-driven assistant that lives on your own Windows PC. A small bot
 floats on top of your screen all the time; click it and you get a text box.
-It uses **Google Gemini's free API** and your **own** API keys — nothing is
-bundled and no key ever leaves your machine.
+It runs on **Google Gemini's free API** and **your own** keys — nothing is
+bundled, no key ever leaves your machine, and every action happens on your PC.
 
-Everything runs locally: the memory database, the browser profile, the config,
-and the code it writes for you.
+Everything is local: the memory database, the browser profile, the config, and
+the code it writes for you.
+
+- **Install:** `pip install pc-agent` &nbsp;·&nbsp; or download the ZIP and run `setup.bat`
+- **Make it yours:** rename it, recolour it, change its personality, add your own
+  tools as plugins — see [docs/CUSTOMIZE.md](docs/CUSTOMIZE.md)
 
 ---
 
@@ -17,52 +21,57 @@ and the code it writes for you.
 | **Files** | organise a messy folder into Images / Documents / Videos / Audio / Archives / Code / Installers, find duplicates by content hash, delete junk (`.tmp`, `.log`, old installers) with a dry-run first, show disk usage, list the biggest files |
 | **Cleanup** | empty the Windows Recycle Bin, remove extra/old files by extension, age or size |
 | **Apps** | list installed programs (from the registry), launch any app, close a running app, **uninstall** an unwanted app |
-| **Chrome** | real Chrome window controlled with Playwright — open a site, read the page text, click, type, screenshot, go back. Keeps your own logins, so Gmail / Drive / YouTube stay signed in |
-| **YouTube** | `youtube_search` returns the top results with links and view counts |
+| **Chrome** | a real Chrome window driven by Playwright — open a site, read the page text, click, type, screenshot, go back. Keeps your own logins, so Gmail / Drive / YouTube stay signed in |
+| **YouTube** | search and get the top results with links and view counts |
 | **Online compiler** | paste code into onecompiler.com in Chrome, press Run, read the output back |
 | **Coding** | write source files, run them locally (Python, Node, Bash, PowerShell, CMD) |
 | **GitHub** | create a **public** repo and push files — one command publishes the code it just wrote for you |
 | **Google Drive** | list, search, upload, download, create folders, trash, empty trash, quota |
 | **Memory** | SQLite database on your PC: chat history, long-term notes, action log |
 
+43 tools ship in the box, and you can add more without touching the source.
+
 ---
 
-## Install (Windows 10 / 11)
+## Install
 
-1. Install **Python 3.11+** from <https://python.org> — tick **"Add python.exe to PATH"**.
-2. Clone or download this repo, then double-click **`setup.bat`** (once).
-3. Double-click **`run.bat`**.
+### Option A — pip (any OS, Python 3.10+)
 
-The bot appears in the bottom-right corner and a tray icon appears next to the clock.
-The Settings window opens on first run.
+```bash
+pip install pc-agent
+playwright install chromium     # one-time browser download
+pc-agent                        # start the bot
+```
+
+With Google Drive support:
+
+```bash
+pip install "pc-agent[drive]"
+```
+
+### Option B — ZIP (Windows, no Python knowledge needed)
+
+1. Download and extract the ZIP.
+2. Install **Python 3.11+** from <https://python.org> — tick **"Add python.exe to PATH"**.
+3. Double-click **`setup.bat`** (once).
+4. Double-click **`run.bat`**.
+
+Either way the bot appears in the bottom-right corner, a tray icon appears next to
+the clock, and the Settings window opens on first run.
 
 ### Keys you must supply yourself
 
-The app never ships a key. Open **Settings** (from the bot's right-click menu or the
-tray) and fill in:
+The app never ships a key. Open **Settings** (bot right-click menu or the tray) and fill in:
 
 | Field | Where to get it (free) |
 |---|---|
 | **Gemini API key** | <https://aistudio.google.com/apikey> → *Create API key*. The free tier is enough for normal use. |
-| **GitHub token** | <https://github.com/settings/tokens> → *Fine-grained token* or classic token with the **`repo`** scope. Needed only for repo/publish tools. |
-| **Drive credentials.json** | Google Cloud Console → new project → enable **Google Drive API** → OAuth consent screen (External, add yourself as test user) → Credentials → **OAuth client ID → Desktop app** → download JSON → paste its path here. Needed only for Drive tools. |
+| **GitHub token** | <https://github.com/settings/tokens> → classic token with the **`repo`** scope. Needed only for repo/publish tools. |
+| **Drive credentials.json** | Google Cloud Console → new project → enable **Google Drive API** → OAuth consent screen (External, add yourself as a test user) → Credentials → **OAuth client ID → Desktop app** → download JSON → paste its path here. Needed only for Drive tools. |
 | **Workspace folder** | Where generated code is saved. Default `C:\Users\<you>\PC-Agent`. |
 
 Press **Test key** in Settings to confirm the Gemini key works.
-
----
-
-## Publish this project to your own GitHub repo
-
-Repo creation needs a token with the **`repo`** scope — that has to be *your* token,
-not one bundled here.
-
-1. <https://github.com/settings/tokens> → *Generate new token (classic)* → tick **`repo`**.
-2. Put it in **Settings → GitHub token** (or set the `GITHUB_TOKEN` environment variable).
-3. Run `publish.bat` (or `python publish.py`).
-
-It creates a **public** repo called `pc-agent` (or `python publish.py other-name`) and
-pushes every file. Running it again updates the same repo.
+Check the whole setup any time with `pc-agent --check`.
 
 ---
 
@@ -86,15 +95,73 @@ amar PC te kono bekar app ache? list koro
 
 ---
 
+## Make it yours
+
+Full guide: **[docs/CUSTOMIZE.md](docs/CUSTOMIZE.md)**. The short version:
+
+```json
+{
+  "bot_name": "Nova",
+  "persona": "Tumi amar Bangla assistant. Sob uttor choto rakho, max 3 line.",
+  "theme": { "accent": "#7c3aed", "emoji": "🦉" }
+}
+```
+
+Add your own tools by dropping a `.py` file into the plugins folder
+(`~/PC-Agent/plugins`):
+
+```python
+from pc_agent.tools.registry import S, tool
+
+@tool("open_my_project", "Open my project folder in VS Code.",
+      {"type": "OBJECT", "properties": {}})
+def open_my_project():
+    import subprocess
+    subprocess.Popen(["code", r"D:\work\main-project"])
+    return {"opened": "D:/work/main-project"}
+```
+
+Restart, and the agent can call it. A working example lives in
+[`examples/plugins/hello_tool.py`](examples/plugins/hello_tool.py).
+
+---
+
+## Command line
+
+```bash
+pc-agent                                   # start the floating bot
+python -m pc_agent                         # same, without installing
+pc-agent --check                           # is everything set up?
+pc-agent --tools                           # list every tool (plugins included)
+pc-agent --ask "downloads organise koro"   # one question, terminal only
+pc-agent --set bot_name Nova               # change a config value
+pc-agent --config                          # print the config file path
+```
+
+---
+
 ## Safety
 
 - Anything destructive (delete, uninstall, close apps, empty trash) asks for a
-  **Yes / No** confirmation in a dialog before it runs, and the agent is told to
-  do a **dry run** first and show you the list.
+  **Yes / No** confirmation before it runs, and the agent is told to do a
+  **dry run** first and show you the list.
 - Deleting files moves them to the Recycle Bin when `send2trash` is installed.
 - Keys live in `%APPDATA%\pc-agent\config.json` and are git-ignored. Never commit them.
 - The agent only reaches the network through the APIs you configured
   (Gemini, GitHub, Google Drive).
+
+---
+
+## Publish this project to your own GitHub repo
+
+Repo creation needs a token with the **`repo`** scope — that has to be *your* token.
+
+1. <https://github.com/settings/tokens> → *Generate new token (classic)* → tick **`repo`**.
+2. Put it in **Settings → GitHub token** (or set the `GITHUB_TOKEN` environment variable).
+3. Run `publish.bat` (or `python publish.py`).
+
+It creates a **public** repo called `pc-agent` (or `python publish.py other-name`)
+and pushes every file. Running it again updates the same repo.
 
 ---
 
@@ -107,19 +174,23 @@ amar PC te kono bekar app ache? list koro
 | Chrome profile used by the bot | `%APPDATA%\pc-agent\browser-profile\` |
 | Screenshots | `%APPDATA%\pc-agent\screenshots\` |
 | Drive OAuth token | `%APPDATA%\pc-agent\drive-token.json` |
+| Your plugin tools | `~\PC-Agent\plugins\` |
 
 ---
 
 ## Project layout
 
 ```
-main.py                     entry point
+main.py                     thin wrapper -> pc_agent.cli
 publish.py                  one-step publisher to your own GitHub repo
+pyproject.toml              pip packaging + `pc-agent` command
 pc_agent/
+  cli.py                    argument parsing, startup, --check
   config.py                 local config + secrets
   memory.py                 SQLite memory
   llm.py                    Gemini REST client
   agent.py                  function-calling loop + confirmations
+  plugins.py                loads your own tools from a folder
   runtime.py                shared config/memory holder
   ui.py                     floating bot, chat window, tray icon, settings
   tools/
@@ -131,6 +202,15 @@ pc_agent/
     github.py               create repo, push files, publish_code
     drive.py                Google Drive
     memtools.py             remember / recall / action log
+examples/plugins/           ready-made plugin examples
+docs/CUSTOMIZE.md           rename, recolour, persona, plugins, new model
+tests/smoke_test.py         18 checks, no API key needed
+```
+
+Run the tests any time:
+
+```bash
+python tests/smoke_test.py
 ```
 
 ---
@@ -146,9 +226,11 @@ pc_agent/
   screen and finish it there. Microsoft Store apps need *Settings → Apps*.
 - **Drive error** → the `credentials.json` path is wrong or the Drive API is not
   enabled for that Google Cloud project.
+- **No tray icon (Linux)** → `sudo apt install python3-tk` for tkinter; the bot works
+  without the tray.
 
 ---
 
 ## License
 
-MIT — free for everyone. See [LICENSE](LICENSE).
+MIT — free for everyone, change it however you like. See [LICENSE](LICENSE).

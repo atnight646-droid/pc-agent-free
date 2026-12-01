@@ -9,3 +9,8 @@ credentials.json
 browser-profile/
 screenshots/
 .env
+
+*.egg-info/
+build/
+dist/
+.pytest_cache/

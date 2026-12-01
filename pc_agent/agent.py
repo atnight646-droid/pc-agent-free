@@ -63,6 +63,21 @@ class Agent:
         self.confirm = confirm or (lambda _p: True)
         self.gemini = Gemini(cfg.get("gemini_api_key", ""), cfg.get("gemini_model") or "gemini-2.5-flash")
         self.max_steps = int(cfg.get("max_tool_steps") or 12)
+        self.system_prompt = self._build_system_prompt()
+
+    def _build_system_prompt(self) -> str:
+        prompt = SYSTEM_PROMPT
+        persona = (self.cfg.get("persona") or "").strip()
+        if persona:
+            prompt += (
+                "\n\nExtra instructions from the owner of this PC "
+                "(they take priority over the style rules above):\n" + persona
+            )
+        return prompt
+
+    def reload_prompt(self) -> None:
+        """Rebuild the system prompt after the persona was edited."""
+        self.system_prompt = self._build_system_prompt()
 
     # ------------------------------------------------------------------
     def ask(self, text: str) -> str:
@@ -75,7 +90,7 @@ class Agent:
         contents = self._contents()
 
         for _step in range(self.max_steps):
-            data = self.gemini.generate(contents, tools=declarations(), system=SYSTEM_PROMPT)
+            data = self.gemini.generate(contents, tools=declarations(), system=self.system_prompt)
             parts = _parts(data)
             calls = [p["functionCall"] for p in parts if "functionCall" in p]
             spoken = "".join(p.get("text", "") for p in parts if p.get("text"))

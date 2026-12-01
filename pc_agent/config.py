@@ -28,6 +28,11 @@ DEFAULTS: dict[str, Any] = {
     "tray": True,
     "max_tool_steps": 12,
     "bot_pos": "",
+    # --- make it yours ---
+    "bot_name": "PC Agent",
+    "persona": "",
+    "plugins_dir": "",
+    "theme": {},
 }
 
 
@@ -56,6 +61,10 @@ def load_config() -> dict[str, Any]:
             pass
     if not cfg.get("workspace_dir"):
         cfg["workspace_dir"] = str(Path.home() / "PC-Agent")
+    if not cfg.get("plugins_dir"):
+        cfg["plugins_dir"] = str(Path.home() / "PC-Agent" / "plugins")
+    if not isinstance(cfg.get("theme"), dict):
+        cfg["theme"] = {}
     return cfg
 
 

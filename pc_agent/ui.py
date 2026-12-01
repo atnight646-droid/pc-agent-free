@@ -1,17 +1,36 @@
-"""The on-screen bot: floating always-on-top window + tray icon + chat panel."""
+"""The on-screen bot: floating always-on-top window + tray icon + chat panel.
+
+Colours and the bot's name come from the config, so everyone can make it their
+own::
+
+    "bot_name": "Nova",
+    "theme": {"accent": "#7c3aed", "accent_light": "#c4b5fd", "bg": "#12081f",
+              "panel": "#1d1030", "input": "#2a1745", "text": "#f5f3ff",
+              "muted": "#8b7aa8", "bot_bg": "#12081f", "emoji": "🦉"}
+"""
 from __future__ import annotations
 
 import queue
 import threading
 import tkinter as tk
-from pathlib import Path
-from tkinter import messagebox, ttk
+from tkinter import messagebox
 from typing import Any, Callable
 
 from .config import save_config
 
 BOT_SIZE = 92
-BOT_BG = "#0f172a"
+
+DEFAULT_THEME: dict[str, str] = {
+    "bg": "#0b1220",
+    "panel": "#111a2e",
+    "input": "#1e293b",
+    "text": "#e2e8f0",
+    "muted": "#64748b",
+    "accent": "#1d4ed8",
+    "accent_light": "#60a5fa",
+    "bot_bg": "#0f172a",
+    "emoji": "",
+}
 
 
 class BotUI:
@@ -27,9 +46,12 @@ class BotUI:
         self._drag = {"x": 0, "y": 0, "moved": False}
         self.icon = None
 
+        self.name: str = str(cfg.get("bot_name") or "PC Agent")
+        self.t: dict[str, str] = {**DEFAULT_THEME, **dict(cfg.get("theme") or {})}
+
         self.root = tk.Tk()
         self.root.withdraw()
-        self.root.title("PC Agent")
+        self.root.title(self.name)
         self._build_bot()
         self._build_chat()
         self.root.after(120, self._pump)
@@ -39,20 +61,24 @@ class BotUI:
 
     # ---------------------------------------------------------------- bot
     def _build_bot(self) -> None:
+        t = self.t
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
         pos = self.cfg.get("bot_pos") or f"+{sw - 150}+{sh - 260}"
         self.bot = tk.Toplevel(self.root)
         self.bot.overrideredirect(True)
         self.bot.attributes("-topmost", True)
-        self.bot.configure(bg=BOT_BG)
+        self.bot.configure(bg=t["bot_bg"])
         self.bot.geometry(f"{BOT_SIZE}x{BOT_SIZE}{pos}")
 
-        canvas = tk.Canvas(self.bot, width=BOT_SIZE, height=BOT_SIZE, bg=BOT_BG, highlightthickness=0)
+        canvas = tk.Canvas(self.bot, width=BOT_SIZE, height=BOT_SIZE, bg=t["bot_bg"], highlightthickness=0)
         canvas.pack()
-        canvas.create_oval(6, 6, BOT_SIZE - 6, BOT_SIZE - 6, fill="#1d4ed8", outline="#60a5fa", width=2)
-        canvas.create_oval(28, 28, 40, 40, fill="white", outline="")
-        canvas.create_oval(52, 28, 64, 40, fill="white", outline="")
-        canvas.create_arc(28, 40, 64, 66, start=200, extent=140, style="arc", outline="white", width=3)
+        canvas.create_oval(4, 4, BOT_SIZE - 4, BOT_SIZE - 4, fill=t["accent"], outline=t["accent_light"], width=2)
+        if t.get("emoji"):
+            canvas.create_text(BOT_SIZE / 2, BOT_SIZE / 2 - 4, text=t["emoji"], font=("Segoe UI Emoji", 30))
+        else:
+            canvas.create_oval(28, 28, 40, 40, fill="white", outline="")
+            canvas.create_oval(52, 28, 64, 40, fill="white", outline="")
+            canvas.create_arc(28, 40, 64, 66, start=200, extent=140, style="arc", outline="white", width=3)
         self._bot_canvas = canvas
 
         for widget in (self.bot, canvas):
@@ -62,11 +88,7 @@ class BotUI:
             widget.bind("<Button-3>", lambda _e: self._bot_menu())
 
         self.bot_tip = tk.Label(
-            self.bot,
-            text="PC Agent",
-            bg=BOT_BG,
-            fg="#93c5fd",
-            font=("Segoe UI", 7),
+            self.bot, text=self.name, bg=t["bot_bg"], fg=t["accent_light"], font=("Segoe UI", 7)
         )
         self.bot_tip.place(relx=0.5, rely=0.93, anchor="s")
 
@@ -99,59 +121,60 @@ class BotUI:
 
     # --------------------------------------------------------------- chat
     def _build_chat(self) -> None:
+        t = self.t
         self.chat = tk.Toplevel(self.root)
-        self.chat.title("PC Agent")
+        self.chat.title(self.name)
         self.chat.geometry("480x640")
         self.chat.attributes("-topmost", True)
         self.chat.protocol("WM_DELETE_WINDOW", self.chat.withdraw)
-        self.chat.configure(bg="#0b1220")
+        self.chat.configure(bg=t["bg"])
 
-        header = tk.Frame(self.chat, bg="#0b1220")
+        header = tk.Frame(self.chat, bg=t["bg"])
         header.pack(fill="x", padx=10, pady=(10, 4))
-        tk.Label(
-            header, text="PC Agent", bg="#0b1220", fg="#e2e8f0", font=("Segoe UI", 12, "bold")
-        ).pack(side="left")
+        tk.Label(header, text=self.name, bg=t["bg"], fg=t["text"], font=("Segoe UI", 12, "bold")).pack(side="left")
         tk.Button(
-            header, text="Settings", command=self.open_settings, bg="#1e293b", fg="#e2e8f0",
+            header, text="Settings", command=self.open_settings, bg=t["input"], fg=t["text"],
             relief="flat", padx=8, pady=2, cursor="hand2",
         ).pack(side="right")
 
-        body = tk.Frame(self.chat, bg="#0b1220")
+        body = tk.Frame(self.chat, bg=t["bg"])
         body.pack(fill="both", expand=True, padx=10)
         self.transcript = tk.Text(
-            body, wrap="word", bg="#111a2e", fg="#e2e8f0", insertbackground="#e2e8f0",
+            body, wrap="word", bg=t["panel"], fg=t["text"], insertbackground=t["text"],
             relief="flat", padx=10, pady=8, font=("Segoe UI", 10),
         )
         scroll = tk.Scrollbar(body, command=self.transcript.yview)
         self.transcript.configure(yscrollcommand=scroll.set, state="disabled")
         self.transcript.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
-        self.transcript.tag_configure("user", foreground="#60a5fa", spacing1=6, spacing3=2)
-        self.transcript.tag_configure("bot", foreground="#e2e8f0", spacing1=6, spacing3=6)
-        self.transcript.tag_configure("status", foreground="#94a3b8", font=("Segoe UI", 8, "italic"))
+        self.transcript.tag_configure("user", foreground=t["accent_light"], spacing1=6, spacing3=2)
+        self.transcript.tag_configure("bot", foreground=t["text"], spacing1=6, spacing3=6)
+        self.transcript.tag_configure("status", foreground=t["muted"], font=("Segoe UI", 8, "italic"))
 
-        self.status = tk.Label(self.chat, text="ready", bg="#0b1220", fg="#64748b", anchor="w",
-                               font=("Segoe UI", 8))
+        self.status = tk.Label(self.chat, text="ready", bg=t["bg"], fg=t["muted"], anchor="w", font=("Segoe UI", 8))
         self.status.pack(fill="x", padx=12)
 
-        entry_row = tk.Frame(self.chat, bg="#0b1220")
+        entry_row = tk.Frame(self.chat, bg=t["bg"])
         entry_row.pack(fill="x", padx=10, pady=10)
-        self.entry = tk.Entry(entry_row, bg="#1e293b", fg="#e2e8f0", insertbackground="#e2e8f0",
+        self.entry = tk.Entry(entry_row, bg=t["input"], fg=t["text"], insertbackground=t["text"],
                               relief="flat", font=("Segoe UI", 10))
         self.entry.pack(side="left", fill="x", expand=True, ipady=8, padx=(0, 8))
         self.entry.bind("<Return>", lambda _e: self.send())
-        self.send_btn = tk.Button(entry_row, text="Send", command=self.send, bg="#2563eb",
+        self.send_btn = tk.Button(entry_row, text="Send", command=self.send, bg=t["accent"],
                                   fg="white", relief="flat", padx=16, pady=6, cursor="hand2")
         self.send_btn.pack(side="right")
 
         self.chat.withdraw()
-        self._append("bot", "Namaskar! Ami tomar PC Agent. File organise, junk clean, app remove, "
-                            "Chrome + YouTube, code likhe GitHub e dewa - shob korte pari. Ki kori?")
+        self._append(
+            "bot",
+            f"Namaskar! Ami {self.name}. File organise, junk clean, app remove, "
+            "Chrome + YouTube, code likhe GitHub e dewa - shob korte pari. Ki kori?",
+        )
 
     # ------------------------------------------------------------- helpers
     def _append(self, tag: str, text: str) -> None:
         self.transcript.configure(state="normal")
-        prefix = {"user": "Tumi: ", "bot": "Bot: ", "status": ""}.get(tag, "")
+        prefix = {"user": "Tumi: ", "bot": f"{self.name}: ", "status": ""}.get(tag, "")
         self.transcript.insert("end", prefix + text + "\n", tag)
         self.transcript.configure(state="disabled")
         self.transcript.see("end")
@@ -209,7 +232,7 @@ class BotUI:
                         self.status.configure(text="ready")
                 elif kind == "confirm":
                     _, prompt, done, box = ev
-                    box["ok"] = messagebox.askyesno("PC Agent - confirm", prompt, parent=self.root)
+                    box["ok"] = messagebox.askyesno(f"{self.name} - confirm", prompt, parent=self.root)
                     done.set()
                 elif kind == "show_chat":
                     self.show_chat()
@@ -241,19 +264,27 @@ class BotUI:
             from PIL import Image, ImageDraw
         except ImportError:
             return
+
+        def hex_rgb(value: str) -> tuple[int, int, int]:
+            v = value.lstrip("#")
+            if len(v) != 6:
+                return (29, 78, 216)
+            return tuple(int(v[i : i + 2], 16) for i in (0, 2, 4))  # type: ignore[return-value]
+
         img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
-        d.ellipse((2, 2, 62, 62), fill=(29, 78, 216, 255))
+        d.ellipse((2, 2, 62, 62), fill=(*hex_rgb(self.t["accent"]), 255))
         d.ellipse((18, 20, 30, 32), fill="white")
         d.ellipse((36, 20, 48, 32), fill="white")
         d.arc((18, 30, 48, 52), start=20, end=160, fill="white", width=4)
+
         menu = pystray.Menu(
             pystray.MenuItem("Chat kholo", lambda: self.events.put(("show_chat",)), default=True),
             pystray.MenuItem("Bot dekhao / lukao", lambda: self.events.put(("toggle_bot",))),
             pystray.MenuItem("Settings", lambda: self.events.put(("settings",))),
             pystray.MenuItem("Bondho koro", lambda: self.events.put(("quit",))),
         )
-        self.icon = pystray.Icon("pc-agent", img, "PC Agent", menu)
+        self.icon = pystray.Icon("pc-agent", img, self.name, menu)
         try:
             self.icon.run()
         except Exception:  # noqa: BLE001
@@ -261,11 +292,12 @@ class BotUI:
 
     # ---------------------------------------------------------- settings
     def open_settings(self) -> None:
+        t = self.t
         win = tk.Toplevel(self.chat)
-        win.title("PC Agent - Settings")
-        win.geometry("560x460")
+        win.title(f"{self.name} - Settings")
+        win.geometry("580x560")
         win.attributes("-topmost", True)
-        win.configure(bg="#0b1220")
+        win.configure(bg=t["bg"])
 
         fields = [
             ("gemini_api_key", "Gemini API key (free: aistudio.google.com/apikey)", True),
@@ -274,27 +306,46 @@ class BotUI:
             ("github_owner", "GitHub username (optional)", False),
             ("google_drive_credentials", "Drive credentials.json path (optional)", False),
             ("workspace_dir", "Workspace folder for generated code", False),
+            ("plugins_dir", "Plugins folder (your own tools)", False),
+            ("bot_name", "Bot name", False),
         ]
         entries: dict[str, tk.Entry] = {}
-        for row, (key, label, secret) in enumerate(fields):
-            tk.Label(win, text=label, bg="#0b1220", fg="#cbd5e1", anchor="w",
-                     font=("Segoe UI", 9)).grid(row=row * 2, column=0, sticky="w", padx=14, pady=(10, 0))
-            ent = tk.Entry(win, bg="#1e293b", fg="#e2e8f0", insertbackground="#e2e8f0", relief="flat",
+        row = 0
+        for key, label, secret in fields:
+            tk.Label(win, text=label, bg=t["bg"], fg=t["text"], anchor="w",
+                     font=("Segoe UI", 9)).grid(row=row, column=0, sticky="w", padx=14, pady=(8, 0))
+            row += 1
+            ent = tk.Entry(win, bg=t["input"], fg=t["text"], insertbackground=t["text"], relief="flat",
                            show="*" if secret else "")
             ent.insert(0, str(self.cfg.get(key, "")))
-            ent.grid(row=row * 2 + 1, column=0, sticky="ew", padx=14, ipady=5)
+            ent.grid(row=row, column=0, sticky="ew", padx=14, ipady=5)
             entries[key] = ent
+            row += 1
+
+        tk.Label(win, text="Persona / extra instructions (the bot follows this)", bg=t["bg"],
+                 fg=t["text"], anchor="w", font=("Segoe UI", 9)).grid(row=row, column=0, sticky="w",
+                                                                     padx=14, pady=(8, 0))
+        row += 1
+        persona = tk.Text(win, height=4, bg=t["input"], fg=t["text"], insertbackground=t["text"],
+                          relief="flat", font=("Segoe UI", 9), wrap="word")
+        persona.insert("1.0", str(self.cfg.get("persona", "")))
+        persona.grid(row=row, column=0, sticky="ew", padx=14)
+        row += 1
         win.columnconfigure(0, weight=1)
 
         def save() -> None:
             for key, ent in entries.items():
                 self.cfg[key] = ent.get().strip()
+            self.cfg["persona"] = persona.get("1.0", "end").strip()
             save_config(self.cfg)
             if self.agent is not None:
                 from .llm import Gemini
 
-                self.agent.gemini = Gemini(self.cfg["gemini_api_key"], self.cfg.get("gemini_model") or "gemini-2.5-flash")
-            messagebox.showinfo("PC Agent", "Save hoye geche.", parent=win)
+                self.agent.gemini = Gemini(
+                    self.cfg["gemini_api_key"], self.cfg.get("gemini_model") or "gemini-2.5-flash"
+                )
+                self.agent.reload_prompt()
+            messagebox.showinfo(self.name, "Save hoye geche. Bot name / theme change korte app restart koro.", parent=win)
             win.destroy()
 
         def test_key() -> None:
@@ -303,19 +354,19 @@ class BotUI:
             try:
                 reply = Gemini(entries["gemini_api_key"].get().strip(),
                                entries["gemini_model"].get().strip() or "gemini-2.5-flash").ping()
-                messagebox.showinfo("PC Agent", f"Key kaj korche. Reply: {reply[:80]}", parent=win)
+                messagebox.showinfo(self.name, f"Key kaj korche. Reply: {reply[:80]}", parent=win)
             except Exception as exc:  # noqa: BLE001
-                messagebox.showerror("PC Agent", f"Key test fail:\n{exc}", parent=win)
+                messagebox.showerror(self.name, f"Key test fail:\n{exc}", parent=win)
 
-        btns = tk.Frame(win, bg="#0b1220")
-        btns.grid(row=len(fields) * 2, column=0, sticky="ew", padx=14, pady=16)
-        tk.Button(btns, text="Save", command=save, bg="#2563eb", fg="white", relief="flat",
+        btns = tk.Frame(win, bg=t["bg"])
+        btns.grid(row=row, column=0, sticky="ew", padx=14, pady=14)
+        tk.Button(btns, text="Save", command=save, bg=t["accent"], fg="white", relief="flat",
                   padx=16, pady=6, cursor="hand2").pack(side="right")
-        tk.Button(btns, text="Test key", command=test_key, bg="#1e293b", fg="#e2e8f0", relief="flat",
+        tk.Button(btns, text="Test key", command=test_key, bg=t["input"], fg=t["text"], relief="flat",
                   padx=12, pady=6, cursor="hand2").pack(side="right", padx=8)
-        tk.Label(win, text="Key shudhu tomar PC te thake, kono server e jay na.", bg="#0b1220",
-                 fg="#64748b", font=("Segoe UI", 8)).grid(row=len(fields) * 2 + 1, column=0,
-                                                          sticky="w", padx=14, pady=(0, 10))
+        tk.Label(win, text="Key shudhu tomar PC te thake, kono server e jay na.", bg=t["bg"],
+                 fg=t["muted"], font=("Segoe UI", 8)).grid(row=row + 1, column=0, sticky="w",
+                                                           padx=14, pady=(0, 10))
 
     # ---------------------------------------------------------------- quit
     def quit(self) -> None:
