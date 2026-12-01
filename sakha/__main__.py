@@ -1,4 +1,4 @@
-"""``python -m pc_agent`` runs the same entry point as the ``pc-agent`` command."""
+"""``python -m sakha`` runs the same entry point as the ``sakha`` command."""
 from __future__ import annotations
 
 import sys

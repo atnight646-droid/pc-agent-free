@@ -1,6 +1,6 @@
 # Roadmap
 
-Where PC Agent is, what just landed, and what comes next. Priorities are set by
+Where Sakha is, what just landed, and what comes next. Priorities are set by
 "does a normal person feel the difference in the first five minutes".
 
 ## Shipped — v2.0 (advanced + friendlier)
@@ -15,7 +15,7 @@ Where PC Agent is, what just landed, and what comes next. Priorities are set by
 - **Tabbed settings** — Keys / Behaviour / Look / Advanced, colour picker, four theme
   presets, "Open config folder", "Clear chat history".
 - **Window language** toggle (English / Bengali) for the app's own labels.
-- Setup check that tells you exactly what is missing: `pc-agent --check`.
+- Setup check that tells you exactly what is missing: `sakha --check`.
 
 **Robustness**
 - Gemini calls now **retry with backoff** and **fall back through models**
@@ -44,7 +44,7 @@ Where PC Agent is, what just landed, and what comes next. Priorities are set by
 | Streaming replies (`streamGenerateContent`) | text appears as it is written instead of one lump | M |
 | Global hotkey (Ctrl+Alt+Space) | open the chat without hunting for the bot | S |
 | Tray balloon notifications for reminders | reminders should find you when the chat is closed | S |
-| Update checker (`pc-agent --update`) | tell the user a newer release exists | S |
+| Update checker (`sakha --update`) | tell the user a newer release exists | S |
 | "Undo last file action" | reverse the last organise/delete from the action log | M |
 | Remember window position + size | small comfort, big perceived quality | S |
 | Screenshot → attach to the conversation | "what is wrong with this window?" | M |
@@ -66,7 +66,7 @@ Where PC Agent is, what just landed, and what comes next. Priorities are set by
 |---|---|---|
 | **Local document index (RAG)** over chosen folders | "where is that invoice from March?" | L |
 | **Local models** (Ollama / llama.cpp backend) | no key, no quota, fully offline | L |
-| **Plugin marketplace**: `pc-agent plugin add <git-url>` | the community extends it without forking | M |
+| **Plugin marketplace**: `sakha plugin add <git-url>` | the community extends it without forking | M |
 | **Phone bridge** (Telegram bot as a remote control) | talk to the PC from the phone | M |
 | **Multi-agent**: a planner that splits work across specialised agents | long tasks (research → code → publish) | L |
 | **Signed releases + auto-update** | people trust a binary that updates itself | M |

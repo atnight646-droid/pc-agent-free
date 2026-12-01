@@ -23,7 +23,7 @@ def _headers() -> dict[str, str]:
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "pc-agent",
+        "User-Agent": "sakha",
     }
 
 
@@ -103,7 +103,7 @@ def github_create_repo(name: str, description: str = "", private: bool = False, 
         required=["repo", "files"],
     ),
 )
-def github_push_files(repo: str, files: list[dict[str, str]], message: str = "update from pc-agent", branch: str = "main") -> dict[str, Any]:
+def github_push_files(repo: str, files: list[dict[str, str]], message: str = "update from sakha", branch: str = "main") -> dict[str, Any]:
     full = repo if "/" in repo else f"{_owner()}/{repo}"
 
     # A brand new repo has no commits and no branch yet: the first file must be
@@ -186,7 +186,7 @@ def github_list_repos(limit: int = 20) -> dict[str, Any]:
         required=["repo", "files"],
     ),
 )
-def publish_code(repo: str, files: list[dict[str, str]], description: str = "", message: str = "add code from pc-agent") -> dict[str, Any]:
+def publish_code(repo: str, files: list[dict[str, str]], description: str = "", message: str = "add code from sakha") -> dict[str, Any]:
     created = None
     try:
         created = github_create_repo(repo, description=description, private=False, auto_init=True)

@@ -60,7 +60,7 @@ def _command(lang: str, path: Path) -> list[str]:
 )
 def run_code(code: str, language: str, timeout: int = 30) -> dict[str, Any]:
     ext = _EXT.get(language.strip().lower(), ".txt")
-    tmp = Path(tempfile.mkdtemp(prefix="pcagent-")) / f"main{ext}"
+    tmp = Path(tempfile.mkdtemp(prefix="sakha-")) / f"main{ext}"
     tmp.write_text(code, encoding="utf-8")
     try:
         cmd = _command(language, tmp)

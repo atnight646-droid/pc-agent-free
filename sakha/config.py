@@ -1,7 +1,7 @@
-"""Local configuration for pc-agent.
+"""Local configuration for sakha.
 
 Every secret stays on this computer, inside the user's own profile folder
-(``%APPDATA%\\pc-agent\\config.json`` on Windows). Nothing is hardcoded and
+(``%APPDATA%\\sakha\\config.json`` on Windows). Nothing is hardcoded and
 nothing is sent anywhere except to the API you configured yourself.
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-APP_NAME = "pc-agent"
+APP_NAME = "sakha"
 
 DEFAULTS: dict[str, Any] = {
     # --- API keys: the user fills these in, they are never shipped ---
@@ -29,7 +29,7 @@ DEFAULTS: dict[str, Any] = {
     "max_tool_steps": 12,
     "bot_pos": "",
     # --- make it yours ---
-    "bot_name": "PC Agent",
+    "bot_name": "Sakha",
     "persona": "",
     "plugins_dir": "",
     "theme": {},
@@ -60,9 +60,9 @@ def load_config() -> dict[str, Any]:
         except (json.JSONDecodeError, OSError):
             pass
     if not cfg.get("workspace_dir"):
-        cfg["workspace_dir"] = str(Path.home() / "PC-Agent")
+        cfg["workspace_dir"] = str(Path.home() / "Sakha")
     if not cfg.get("plugins_dir"):
-        cfg["plugins_dir"] = str(Path.home() / "PC-Agent" / "plugins")
+        cfg["plugins_dir"] = str(Path.home() / "Sakha" / "plugins")
     if not isinstance(cfg.get("theme"), dict):
         cfg["theme"] = {}
     return cfg

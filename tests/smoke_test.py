@@ -14,9 +14,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from pc_agent.config import load_config  # noqa: E402
-from pc_agent.memory import Memory  # noqa: E402
-from pc_agent.runtime import Runtime, set_runtime  # noqa: E402
+from sakha.config import load_config  # noqa: E402
+from sakha.memory import Memory  # noqa: E402
+from sakha.runtime import Runtime, set_runtime  # noqa: E402
 
 failures: list[str] = []
 
@@ -29,13 +29,13 @@ def check(name: str, ok: bool, detail: str = "") -> None:
 
 def main() -> int:
     cfg = load_config()
-    tmp = Path(tempfile.mkdtemp(prefix="pcagent-test-"))
+    tmp = Path(tempfile.mkdtemp(prefix="sakha-test-"))
     mem = Memory(tmp / "memory.db")
     set_runtime(Runtime(cfg, mem))
 
-    from pc_agent import tools  # noqa: F401
-    from pc_agent.tools import code, files, memtools
-    from pc_agent.tools.registry import REGISTRY, declarations
+    from sakha import tools  # noqa: F401
+    from sakha.tools import code, files, memtools
+    from sakha.tools.registry import REGISTRY, declarations
 
     # 1. registry
     check("registry has tools", len(REGISTRY) >= 40, f"{len(REGISTRY)} tools")
@@ -83,7 +83,7 @@ def main() -> int:
     check("memory list", "owner" in memtools.memory_list()["notes"])
 
     # 5. agent loop with a stubbed model
-    from pc_agent.agent import Agent
+    from sakha.agent import Agent
 
     cfg["gemini_api_key"] = "test-key"
     steps = {"n": 0}
@@ -119,19 +119,19 @@ def main() -> int:
     plug_dir = tmp / "plugins"
     plug_dir.mkdir()
     (plug_dir / "example.py").write_text(
-        "from pc_agent.tools.registry import OBJ, tool\n"
+        "from sakha.tools.registry import OBJ, tool\n"
         "@tool('plug_echo', 'echo back', OBJ({'text': {'type': 'STRING'}}))\n"
         "def plug_echo(text):\n    return {'echo': text}\n",
         encoding="utf-8",
     )
-    from pc_agent.plugins import load_plugins
+    from sakha.plugins import load_plugins
 
     before = len(REGISTRY)
     load_plugins(plug_dir)
     check("plugin tool registered", "plug_echo" in REGISTRY and len(REGISTRY) == before + 1)
 
     # 8. extra tools
-    from pc_agent.tools import extra
+    from sakha.tools import extra
 
     found = extra.search_files(str(tmp), extension="txt", limit=5)
     check("search_files finds files", found["count"] >= 1, f"{found['count']} hits")
@@ -145,7 +145,7 @@ def main() -> int:
     check("reminders cancel", extra.cancel_reminders()["cancelled"] == 1)
 
     # 9. i18n + llm guards
-    from pc_agent.i18n import THEME_PRESETS, examples, make_t
+    from sakha.i18n import THEME_PRESETS, examples, make_t
 
     check("i18n english", make_t("en")("send") == "Send")
     check("i18n bengali", make_t("bn")("send") == "Pathao")
@@ -153,7 +153,7 @@ def main() -> int:
     check("example prompts", len(examples("en")) >= 4)
     check("theme presets", len(THEME_PRESETS) >= 3)
 
-    from pc_agent.llm import Gemini, GeminiError
+    from sakha.llm import Gemini, GeminiError
 
     try:
         Gemini("", "gemini-2.5-flash").generate([{"role": "user", "parts": [{"text": "hi"}]}])
@@ -177,7 +177,7 @@ def main() -> int:
     check("cancel flag sets", cancel_agent.cancelled is True)
 
     # 11. pushing to a brand new (empty) repo: first file must omit "branch"
-    from pc_agent.tools import github as gh
+    from sakha.tools import github as gh
 
     cfg["github_token"] = "test"
     cfg["github_owner"] = "me"

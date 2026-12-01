@@ -1,8 +1,8 @@
 @echo off
-title PC Agent - build a single .exe
+title Sakha - build a single .exe
 cd /d "%~dp0"
 echo ============================================
-echo   Building pc-agent.exe (one file)
+echo   Building sakha.exe (one file)
 echo ============================================
 echo.
 
@@ -12,15 +12,15 @@ if errorlevel 1 goto fail
 python -m PyInstaller --noconfirm --clean ^
   --onefile ^
   --windowed ^
-  --name pc-agent ^
+  --name sakha ^
   --collect-all pystray ^
   --hidden-import PIL._tkinter_finder ^
-  --add-data "pc_agent;pc_agent" ^
+  --add-data "sakha;sakha" ^
   main.py
 if errorlevel 1 goto fail
 
 echo.
-echo Done: dist\pc-agent.exe
+echo Done: dist\sakha.exe
 echo.
 echo Note: the exe still needs Playwright's Chromium for the browser tools.
 echo Run once:  python -m playwright install chromium

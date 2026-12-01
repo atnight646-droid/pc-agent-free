@@ -27,7 +27,7 @@ jobs:
           pip install requests
 
       - name: Byte-compile every file
-        run: python -m compileall -q pc_agent main.py publish.py tests
+        run: python -m compileall -q sakha main.py publish.py tests
 
       - name: Smoke test (registry, files, memory, agent loop, plugins, new tools)
         run: python tests/smoke_test.py

@@ -68,7 +68,7 @@ class BotUI:
 
         self.lang: str = str(cfg.get("ui_language") or "en")
         self.t = make_t(self.lang)
-        self.name: str = str(cfg.get("bot_name") or "PC Agent")
+        self.name: str = str(cfg.get("bot_name") or "Sakha")
         self.theme: dict[str, str] = {**DEFAULT_THEME, **dict(cfg.get("theme") or {})}
 
         self.root = tk.Tk()
@@ -367,7 +367,7 @@ class BotUI:
             pystray.MenuItem("Settings", lambda: self.events.put(("settings",))),
             pystray.MenuItem("Quit", lambda: self.events.put(("quit",))),
         )
-        self.icon = pystray.Icon("pc-agent", img, self.name, menu)
+        self.icon = pystray.Icon("sakha", img, self.name, menu)
         try:
             self.icon.run()
         except Exception:  # noqa: BLE001
@@ -577,7 +577,7 @@ class BotUI:
                   bg=th["input"], fg=th["text"], relief="flat", padx=10, pady=4,
                   cursor="hand2").pack(side="left", padx=(0, 6))
         tk.Button(row_btns, text=t("open_plugins"),
-                  command=lambda: _open_folder(entries["plugins_dir"].get() or (Path.home() / "PC-Agent" / "plugins")),
+                  command=lambda: _open_folder(entries["plugins_dir"].get() or (Path.home() / "Sakha" / "plugins")),
                   bg=th["input"], fg=th["text"], relief="flat", padx=10, pady=4,
                   cursor="hand2").pack(side="left", padx=6)
 

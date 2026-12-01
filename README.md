@@ -1,6 +1,8 @@
-# PC Agent
+# Sakha · সখা
 
-A local, API-driven assistant that lives on your own Windows PC. A small bot
+> *sakha* (Sanskrit/Bengali) — **a companion, a friend**.
+
+A local, API-driven companion that lives on your own Windows PC. A small bot
 floats on top of your screen all the time; click it and you get a text box.
 It runs on **Google Gemini's free API** and **your own** keys — nothing is
 bundled, no key ever leaves your machine, and every action happens on your PC.
@@ -8,7 +10,7 @@ bundled, no key ever leaves your machine, and every action happens on your PC.
 Everything is local: the memory database, the browser profile, the config, and
 the code it writes for you.
 
-- **Install:** `pip install pc-agent` &nbsp;·&nbsp; or download the ZIP and run `setup.bat` &nbsp;·&nbsp; or build `pc-agent.exe` with `build_exe.bat`
+- **Install:** `pip install sakha` &nbsp;·&nbsp; or download the ZIP and run `setup.bat` &nbsp;·&nbsp; or build `sakha.exe` with `build_exe.bat`
 - **Make it yours:** rename it, recolour it, change its personality, add your own
   tools as plugins — see [docs/CUSTOMIZE.md](docs/CUSTOMIZE.md)
 - **What's next:** [docs/PLAN.md](docs/PLAN.md) &nbsp;·&nbsp; **changes:** [CHANGELOG.md](CHANGELOG.md)
@@ -52,15 +54,15 @@ the code it writes for you.
 ### Option A — pip (any OS, Python 3.10+)
 
 ```bash
-pip install pc-agent
+pip install sakha
 playwright install chromium     # one-time browser download
-pc-agent                        # start the bot
+sakha                        # start the bot
 ```
 
 With Google Drive support:
 
 ```bash
-pip install "pc-agent[drive]"
+pip install "sakha[drive]"
 ```
 
 ### Option B — ZIP (Windows, no Python knowledge needed)
@@ -76,7 +78,7 @@ pip install "pc-agent[drive]"
 build_exe.bat
 ```
 
-Builds `dist\pc-agent.exe` with PyInstaller. The exe still needs Playwright's
+Builds `dist\sakha.exe` with PyInstaller. The exe still needs Playwright's
 Chromium for the browser tools (`python -m playwright install chromium`), or an
 installed Google Chrome with `"browser_channel": "chrome"`.
 
@@ -92,10 +94,10 @@ The app never ships a key. Open **Settings** (bot right-click menu or the tray) 
 | **Gemini API key** | <https://aistudio.google.com/apikey> → *Create API key*. The free tier is enough for normal use. |
 | **GitHub token** | <https://github.com/settings/tokens> → classic token with the **`repo`** scope. Needed only for repo/publish tools. |
 | **Drive credentials.json** | Google Cloud Console → new project → enable **Google Drive API** → OAuth consent screen (External, add yourself as a test user) → Credentials → **OAuth client ID → Desktop app** → download JSON → paste its path here. Needed only for Drive tools. |
-| **Workspace folder** | Where generated code is saved. Default `C:\Users\<you>\PC-Agent`. |
+| **Workspace folder** | Where generated code is saved. Default `C:\Users\<you>\Sakha`. |
 
 Press **Test key** in Settings to confirm the Gemini key works.
-Check the whole setup any time with `pc-agent --check`.
+Check the whole setup any time with `sakha --check`.
 
 ---
 
@@ -137,10 +139,10 @@ Full guide: **[docs/CUSTOMIZE.md](docs/CUSTOMIZE.md)**. The short version:
 ```
 
 Add your own tools by dropping a `.py` file into the plugins folder
-(`~/PC-Agent/plugins`):
+(`~/Sakha/plugins`):
 
 ```python
-from pc_agent.tools.registry import S, tool
+from sakha.tools.registry import S, tool
 
 @tool("open_my_project", "Open my project folder in VS Code.",
       {"type": "OBJECT", "properties": {}})
@@ -158,13 +160,13 @@ Restart, and the agent can call it. A working example lives in
 ## Command line
 
 ```bash
-pc-agent                                   # start the floating bot
-python -m pc_agent                         # same, without installing
-pc-agent --check                           # is everything set up?
-pc-agent --tools                           # list every tool (plugins included)
-pc-agent --ask "downloads organise koro"   # one question, terminal only
-pc-agent --set bot_name Nova               # change a config value
-pc-agent --config                          # print the config file path
+sakha                                   # start the floating bot
+python -m sakha                         # same, without installing
+sakha --check                           # is everything set up?
+sakha --tools                           # list every tool (plugins included)
+sakha --ask "downloads organise koro"   # one question, terminal only
+sakha --set bot_name Nova               # change a config value
+sakha --config                          # print the config file path
 ```
 
 ---
@@ -175,7 +177,7 @@ pc-agent --config                          # print the config file path
   **Yes / No** confirmation before it runs, and the agent is told to do a
   **dry run** first and show you the list.
 - Deleting files moves them to the Recycle Bin when `send2trash` is installed.
-- Keys live in `%APPDATA%\pc-agent\config.json` and are git-ignored. Never commit them.
+- Keys live in `%APPDATA%\sakha\config.json` and are git-ignored. Never commit them.
 - The agent only reaches the network through the APIs you configured
   (Gemini, GitHub, Google Drive).
 
@@ -189,7 +191,7 @@ Repo creation needs a token with the **`repo`** scope — that has to be *your* 
 2. Put it in **Settings → GitHub token** (or set the `GITHUB_TOKEN` environment variable).
 3. Run `publish.bat` (or `python publish.py`).
 
-It creates a **public** repo called `pc-agent` (or `python publish.py other-name`)
+It creates a **public** repo called `sakha` (or `python publish.py other-name`)
 and pushes every file. Running it again updates the same repo.
 
 ---
@@ -198,23 +200,23 @@ and pushes every file. Running it again updates the same repo.
 
 | What | Path |
 |---|---|
-| Config + keys | `%APPDATA%\pc-agent\config.json` |
-| Memory (chat, notes, action log) | `%APPDATA%\pc-agent\memory.db` |
-| Chrome profile used by the bot | `%APPDATA%\pc-agent\browser-profile\` |
-| Screenshots | `%APPDATA%\pc-agent\screenshots\` |
-| Drive OAuth token | `%APPDATA%\pc-agent\drive-token.json` |
-| Your plugin tools | `~\PC-Agent\plugins\` |
+| Config + keys | `%APPDATA%\sakha\config.json` |
+| Memory (chat, notes, action log) | `%APPDATA%\sakha\memory.db` |
+| Chrome profile used by the bot | `%APPDATA%\sakha\browser-profile\` |
+| Screenshots | `%APPDATA%\sakha\screenshots\` |
+| Drive OAuth token | `%APPDATA%\sakha\drive-token.json` |
+| Your plugin tools | `~\Sakha\plugins\` |
 
 ---
 
 ## Project layout
 
 ```
-main.py                     thin wrapper -> pc_agent.cli
+main.py                     thin wrapper -> sakha.cli
 publish.py                  one-step publisher to your own GitHub repo
-build_exe.bat               build a single pc-agent.exe with PyInstaller
-pyproject.toml              pip packaging + `pc-agent` command
-pc_agent/
+build_exe.bat               build a single sakha.exe with PyInstaller
+pyproject.toml              pip packaging + `sakha` command
+sakha/
   cli.py                    argument parsing, startup, --check
   config.py                 local config + secrets
   memory.py                 SQLite memory

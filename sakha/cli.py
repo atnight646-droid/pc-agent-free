@@ -1,4 +1,4 @@
-"""Command line entry point: ``pc-agent`` (or ``python -m pc_agent``)."""
+"""Command line entry point: ``sakha`` (or ``python -m sakha``)."""
 from __future__ import annotations
 
 import argparse
@@ -10,15 +10,15 @@ from typing import Any
 
 def _bootstrap(cfg: dict[str, Any]):
     """Import tools, wire runtime + memory. Returns (cfg, mem, tools_module)."""
-    from pc_agent import tools  # noqa: F401  (registers every built-in tool)
-    from pc_agent.memory import Memory
-    from pc_agent.plugins import load_plugins
-    from pc_agent.runtime import Runtime, set_runtime
+    from sakha import tools  # noqa: F401  (registers every built-in tool)
+    from sakha.memory import Memory
+    from sakha.plugins import load_plugins
+    from sakha.runtime import Runtime, set_runtime
 
     mem = Memory()
     set_runtime(Runtime(cfg, mem))
 
-    folder = Path(cfg.get("plugins_dir") or (Path.home() / "PC-Agent" / "plugins"))
+    folder = Path(cfg.get("plugins_dir") or (Path.home() / "Sakha" / "plugins"))
     loaded = load_plugins(folder)
     if loaded:
         print(f"plugins loaded: {', '.join(loaded)}")
@@ -26,14 +26,14 @@ def _bootstrap(cfg: dict[str, Any]):
 
 
 def main(argv: list[str] | None = None) -> int:
-    from pc_agent import __version__
-    from pc_agent.config import app_dir, load_config, save_config
+    from sakha import __version__
+    from sakha.config import app_dir, load_config, save_config
 
     parser = argparse.ArgumentParser(
-        prog="pc-agent",
+        prog="sakha",
         description="Local Gemini-powered desktop assistant with an on-screen bot.",
     )
-    parser.add_argument("--version", action="version", version=f"pc-agent {__version__}")
+    parser.add_argument("--version", action="version", version=f"sakha {__version__}")
     parser.add_argument("--config", action="store_true", help="print the config file path and exit")
     parser.add_argument("--set", nargs=2, metavar=("KEY", "VALUE"), action="append",
                         help="set a config value, e.g. --set gemini_api_key AIza...")
@@ -55,9 +55,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"saved to {app_dir() / 'config.json'}")
 
     if args.tools:
-        from pc_agent import tools  # noqa: F401
+        from sakha import tools  # noqa: F401
 
-        from pc_agent.tools.registry import REGISTRY
+        from sakha.tools.registry import REGISTRY
 
         for name in sorted(REGISTRY):
             print(f"{name:26s} {'DESTRUCTIVE' if REGISTRY[name].destructive else ''}")
@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.ask:
         cfg, mem, _ = _bootstrap(cfg)
-        from pc_agent.agent import Agent
+        from sakha.agent import Agent
 
         agent = Agent(cfg, mem, notify=lambda m: print(f"  [{m}]"), confirm=_terminal_confirm)
         try:
@@ -81,9 +81,9 @@ def main(argv: list[str] | None = None) -> int:
 
     # ---- normal GUI start ----
     cfg, mem, _ = _bootstrap(cfg)
-    from pc_agent.agent import Agent
-    from pc_agent.runtime import set_notifier
-    from pc_agent.ui import BotUI
+    from sakha.agent import Agent
+    from sakha.runtime import set_notifier
+    from sakha.ui import BotUI
 
     ui = BotUI(cfg, mem, on_quit=mem.close)
 
@@ -106,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
 
     def _cleanup() -> None:
         try:
-            from pc_agent.tools import browser
+            from sakha.tools import browser
 
             browser.browser_close()
         except Exception:  # noqa: BLE001
@@ -134,10 +134,10 @@ def _terminal_confirm(prompt: str) -> bool:
 
 
 def _check(cfg: dict[str, Any]) -> int:
-    from pc_agent import __version__
-    from pc_agent.config import app_dir
+    from sakha import __version__
+    from sakha.config import app_dir
 
-    print(f"pc-agent {__version__}")
+    print(f"sakha {__version__}")
     ok = True
 
     print(f"  python      : {sys.version.split()[0]}")
@@ -176,7 +176,7 @@ def _check(cfg: dict[str, Any]) -> int:
 
         print("  google drive: ok")
     except ImportError:
-        print("  google drive: not installed (pip install 'pc-agent[drive]') - optional")
+        print("  google drive: not installed (pip install 'sakha[drive]') - optional")
 
     print(f"  github token: {'set' if cfg.get('github_token') else 'not set (optional)'}")
     print(f"  plugins dir : {cfg.get('plugins_dir')}")

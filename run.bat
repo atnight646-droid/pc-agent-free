@@ -1,5 +1,5 @@
 @echo off
-title PC Agent
+title Sakha
 cd /d "%~dp0"
 python main.py
 if errorlevel 1 pause

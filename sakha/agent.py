@@ -11,7 +11,7 @@ from .tools.registry import REGISTRY, declarations
 MAX_RESULT_CHARS = 6000
 HISTORY_TURNS = 30
 
-SYSTEM_PROMPT = """You are "PC Agent", a personal assistant that lives on the user's own Windows PC.
+SYSTEM_PROMPT = """You are "Sakha", a personal assistant that lives on the user's own Windows PC.
 The user talks to you through a small floating bot window on their screen.
 
 What you can do (through tools): organise and clean folders, find duplicates,

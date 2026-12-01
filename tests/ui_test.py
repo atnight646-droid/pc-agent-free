@@ -175,24 +175,24 @@ def _install_stub() -> None:
 def main() -> int:
     _install_stub()
 
-    from pc_agent import tools  # noqa: F401
-    from pc_agent.config import load_config
-    from pc_agent.memory import Memory
-    from pc_agent.runtime import Runtime, set_runtime
+    from sakha import tools  # noqa: F401
+    from sakha.config import load_config
+    from sakha.memory import Memory
+    from sakha.runtime import Runtime, set_runtime
 
     cfg = load_config()
     cfg["tray"] = False
     cfg["gemini_api_key"] = "test-key"
     cfg["theme"] = {"accent": "#7c3aed", "emoji": ""}
     cfg["ui_language"] = "bn"
-    tmp = Path(tempfile.mkdtemp(prefix="pcagent-ui-"))
+    tmp = Path(tempfile.mkdtemp(prefix="sakha-ui-"))
     mem = Memory(tmp / "memory.db")
     set_runtime(Runtime(cfg, mem))
 
-    from pc_agent.ui import BotUI
+    from sakha.ui import BotUI
 
     ui = BotUI(cfg, mem)
-    check("BotUI builds", ui.name == "PC Agent")
+    check("BotUI builds", ui.name == "Sakha")
     check("theme applied", ui.theme["accent"] == "#7c3aed")
     check("language applied", ui.lang == "bn")
 

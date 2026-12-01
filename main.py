@@ -2,8 +2,8 @@
 
 Prefer the installed command::
 
-    pc-agent            # start the bot
-    python -m pc_agent  # same thing without installing
+    sakha            # start the bot
+    python -m sakha  # same thing without installing
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import traceback
 
 
 def main() -> int:
-    from pc_agent.cli import main as cli_main
+    from sakha.cli import main as cli_main
 
     return cli_main(sys.argv[1:])
 

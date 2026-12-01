@@ -1,10 +1,10 @@
 """Publish this project to your own GitHub repo, with your own token.
 
 Usage:
-    python publish.py                # publishes to a public repo called "pc-agent"
+    python publish.py                # publishes to a public repo called "sakha"
     python publish.py my-repo-name   # or any other name
 
-The token is read from the PC Agent settings (%APPDATA%\\pc-agent\\config.json).
+The token is read from the Sakha settings (%APPDATA%\\sakha\\config.json).
 Put it there once (Settings -> GitHub token) or set the GITHUB_TOKEN env var.
 Nothing is uploaded anywhere except github.com.
 """
@@ -19,8 +19,8 @@ SKIP_DIRS = {".git", "__pycache__", "browser-profile", "screenshots", ".venv", "
 SKIP_NAMES = {"config.json", "memory.db", "drive-token.json", "credentials.json", "token.json"}
 
 DESCRIPTION = (
-    "Local Gemini-powered desktop assistant for Windows: floating bot, Chrome control, "
-    "file cleanup, app manager, Google Drive and GitHub tools"
+    "Sakha - local Gemini-powered desktop companion for Windows: floating bot, "
+    "Chrome control, file cleanup, app manager, Google Drive and GitHub tools"
 )
 
 
@@ -45,11 +45,11 @@ class _DummyMemory:
 
 def main() -> int:
     sys.path.insert(0, str(ROOT))
-    from pc_agent.config import load_config
-    from pc_agent.runtime import Runtime, set_runtime
-    from pc_agent.tools import github as gh
+    from sakha.config import load_config
+    from sakha.runtime import Runtime, set_runtime
+    from sakha.tools import github as gh
 
-    repo = sys.argv[1] if len(sys.argv) > 1 else "pc-agent"
+    repo = sys.argv[1] if len(sys.argv) > 1 else "sakha"
     cfg = load_config()
     if os.environ.get("GITHUB_TOKEN"):
         cfg["github_token"] = os.environ["GITHUB_TOKEN"]
@@ -67,7 +67,7 @@ def main() -> int:
             return 1
         cfg["github_token"] = token
         if input("Token ta config e save kore rakhbo? [y/N] ").strip().lower() in {"y", "yes"}:
-            from pc_agent.config import save_config
+            from sakha.config import save_config
 
             save_config(cfg)
             print("Save hoye geche - porer bar ar dite hobe na.")
@@ -89,7 +89,7 @@ def main() -> int:
 
     files = collect_files()
     print(f"{len(files)} ta file push hocche...")
-    result = gh.github_push_files(repo, files, message="PC Agent 2.0.0")
+    result = gh.github_push_files(repo, files, message="Sakha 2.0.0")
     print("Done:", result["url"])
     print("Branch:", result["branch"], "| files:", len(result["files_written"]))
     return 0

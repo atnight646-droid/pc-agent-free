@@ -1,7 +1,7 @@
 # Make it yours
 
-PC Agent is meant to be edited. Nothing here needs a rebuild — most changes are
-one key in `%APPDATA%\pc-agent\config.json` (or **Settings** in the app).
+Sakha is meant to be edited. Nothing here needs a rebuild — most changes are
+one key in `%APPDATA%\sakha\config.json` (or **Settings** in the app).
 
 ---
 
@@ -56,11 +56,11 @@ It is applied the moment you press **Save** — no restart needed.
 
 ## 3. Add your own tools (plugins)
 
-1. Make a file in the plugins folder (`C:\Users\<you>\PC-Agent\plugins`, or whatever
+1. Make a file in the plugins folder (`C:\Users\<you>\Sakha\plugins`, or whatever
    `plugins_dir` says). Say `my_tool.py`:
 
 ```python
-from pc_agent.tools.registry import S, tool
+from sakha.tools.registry import S, tool
 
 @tool(
     "open_my_project",
@@ -94,7 +94,7 @@ A full working example lives in [`examples/plugins/hello_tool.py`](../examples/p
 
 ## 4. Change the rules the agent follows
 
-Edit `SYSTEM_PROMPT` in [`pc_agent/agent.py`](../pc_agent/agent.py). It is plain
+Edit `SYSTEM_PROMPT` in [`sakha/agent.py`](../sakha/agent.py). It is plain
 text: tell it which tools to prefer, which folders matter, what language to use.
 The persona field is the no-code way to do the same thing.
 
@@ -105,7 +105,7 @@ The persona field is the no-code way to do the same thing.
 - **Another Gemini model:** `"gemini_model": "gemini-2.0-flash"` (or any model your
   key can reach). Free tier models work fine.
 - **Another provider:** everything goes through one class — `Gemini.generate()`
-  in [`pc_agent/llm.py`](../pc_agent/llm.py). It takes `contents`, `tools` and
+  in [`sakha/llm.py`](../sakha/llm.py). It takes `contents`, `tools` and
   `system`, and returns the raw JSON reply. Implement the same shape for OpenAI,
   Groq, Ollama or anything else, and point `Agent` at it. No other file changes.
 
@@ -113,8 +113,8 @@ The persona field is the no-code way to do the same thing.
 
 ## 6. Add your own tool to the built-in set
 
-Same decorator as a plugin, but put the file in `pc_agent/tools/` and import it in
-`pc_agent/tools/__init__.py`. Use that when you want the tool to ship with the app.
+Same decorator as a plugin, but put the file in `sakha/tools/` and import it in
+`sakha/tools/__init__.py`. Use that when you want the tool to ship with the app.
 
 ---
 
@@ -133,11 +133,11 @@ Same decorator as a plugin, but put the file in `pc_agent/tools/` and import it 
 ## 8. Run it your way
 
 ```bash
-pc-agent                          # start the bot (installed command)
-python -m pc_agent                # same, without installing
-pc-agent --check                  # verify the setup
-pc-agent --tools                  # list every tool (including plugins)
-pc-agent --ask "downloads folder organise koro"    # one question, terminal only
-pc-agent --set bot_name Nova      # change a config value
-pc-agent --config                 # print the config file path
+sakha                          # start the bot (installed command)
+python -m sakha                # same, without installing
+sakha --check                  # verify the setup
+sakha --tools                  # list every tool (including plugins)
+sakha --ask "downloads folder organise koro"    # one question, terminal only
+sakha --set bot_name Nova      # change a config value
+sakha --config                 # print the config file path
 ```

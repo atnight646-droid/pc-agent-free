@@ -1,13 +1,13 @@
 """Drop-in plugins: extra tools without touching the source tree.
 
 A plugin is a ``.py`` file in the plugins folder (default
-``~/PC-Agent/plugins``, change it with the ``plugins_dir`` config key).
-It imports ``tool`` from :mod:`pc_agent.tools.registry`, decorates a normal
+``~/Sakha/plugins``, change it with the ``plugins_dir`` config key).
+It imports ``tool`` from :mod:`sakha.tools.registry`, decorates a normal
 Python function, and that function becomes a tool the agent can call.
 
 Example plugin (``hello_tool.py``)::
 
-    from pc_agent.tools.registry import S, tool
+    from sakha.tools.registry import S, tool
 
     @tool(
         "say_hello",
@@ -42,7 +42,7 @@ def load_plugins(folder: Path | str) -> list[str]:
         if file.name.startswith("_"):
             continue
         before = set(REGISTRY)
-        mod_name = f"pc_agent_plugin_{file.stem}"
+        mod_name = f"sakha_plugin_{file.stem}"
         try:
             spec = importlib.util.spec_from_file_location(mod_name, file)
             if spec is None or spec.loader is None:

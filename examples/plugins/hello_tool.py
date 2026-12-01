@@ -1,6 +1,6 @@
 """Example plugin: copy this file into your plugins folder and restart.
 
-Plugins folder (default): C:\\Users\\<you>\\PC-Agent\\plugins
+Plugins folder (default): C:\\Users\\<you>\\Sakha\\plugins
 Change it with the ``plugins_dir`` config key or in Settings.
 
 Every function decorated with ``@tool`` becomes something the agent can call.
@@ -12,7 +12,7 @@ import platform
 import shutil
 from datetime import datetime
 
-from pc_agent.tools.registry import I, OBJ, S, tool
+from sakha.tools.registry import I, OBJ, S, tool
 
 
 @tool(

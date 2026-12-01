@@ -1,7 +1,7 @@
 @echo off
-title PC Agent - setup
+title Sakha - setup
 echo ============================================
-echo   PC Agent setup (ekbar-i chalate hobe)
+echo   Sakha setup (ekbar-i chalate hobe)
 echo ============================================
 echo.
 
