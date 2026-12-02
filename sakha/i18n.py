@@ -30,6 +30,24 @@ STRINGS: dict[str, dict[str, str]] = {
         "tab_behaviour": "Behaviour",
         "tab_look": "Look",
         "tab_advanced": "Advanced",
+        "f_provider": "Model engine (auto / ollama / gemini)",
+        "f_ollama_url": "Ollama address (local engine)",
+        "f_ollama_model": "Ollama model (runs offline, no key)",
+        "f_allow_desktop": "Allow mouse + keyboard control",
+        "f_desktop_confirm": "Ask before every click (slower, safer)",
+        "f_screen": "Screen",
+        "screen_attached": "Screenshot attached - now type your question",
+        "screen_fail": "Screenshot fail: {error}",
+        "provider_note": "auto = local Ollama if it is running, else Gemini.",
+        "f_provider": "Model engine (auto / ollama / gemini)",
+        "f_ollama_url": "Ollama er address (local engine)",
+        "f_ollama_model": "Ollama model (offline chole, key lage na)",
+        "f_allow_desktop": "Mouse + keyboard control chalu",
+        "f_desktop_confirm": "Protita click er age jiggesh korbe (dhire, nirapod)",
+        "f_screen": "Screen",
+        "screen_attached": "Screenshot attach hoyeche - ekhon prosno likho",
+        "screen_fail": "Screenshot fail: {error}",
+        "provider_note": "auto = Ollama cholle seta, na hole Gemini.",
         "f_gemini_key": "Gemini API key (free: aistudio.google.com/apikey)",
         "f_model": "Gemini model",
         "f_github": "GitHub token (scope: repo)",
@@ -62,6 +80,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "wiz_title": "Welcome to {name}",
         "wiz_body": "Two things and you are done:\n\n"
                     "1. Paste your free Gemini API key (aistudio.google.com/apikey)\n"
+                    "   - or skip and use a local Ollama model (Settings > Keys)\n"
                     "2. Press Test & save\n\n"
                     "Everything else - GitHub, Google Drive, plugins - can wait.",
         "wiz_go": "Test & save",
@@ -125,6 +144,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "wiz_title": "{name} e swagatam",
         "wiz_body": "Dui ta kaj, tarpor sesh:\n\n"
                     "1. Tomar free Gemini API key paste koro (aistudio.google.com/apikey)\n"
+                    "   - ba Ollama local model use koro (Settings > Keys)\n"
                     "2. 'Test & save' chepo\n\n"
                     "Baki - GitHub, Google Drive, plugins - pore korte parbe.",
         "wiz_go": "Test & save",

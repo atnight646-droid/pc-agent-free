@@ -100,14 +100,52 @@ The persona field is the no-code way to do the same thing.
 
 ---
 
-## 5. Swap the model or the provider
+## 5. Choose the engine (local or cloud)
 
-- **Another Gemini model:** `"gemini_model": "gemini-2.0-flash"` (or any model your
-  key can reach). Free tier models work fine.
-- **Another provider:** everything goes through one class — `Gemini.generate()`
-  in [`sakha/llm.py`](../sakha/llm.py). It takes `contents`, `tools` and
-  `system`, and returns the raw JSON reply. Implement the same shape for OpenAI,
-  Groq, Ollama or anything else, and point `Agent` at it. No other file changes.
+```json
+{
+  "llm_provider": "auto",
+  "ollama_url": "http://localhost:11434",
+  "ollama_model": "qwen2.5:7b",
+  "gemini_model": "gemini-2.5-flash"
+}
+```
+
+| `llm_provider` | Behaviour |
+|---|---|
+| `"auto"` (default) | local Ollama if it is running, otherwise Gemini |
+| `"ollama"` | local first, Gemini only if Ollama fails |
+| `"gemini"` | cloud first, Ollama as a fallback |
+
+Local engine setup:
+
+```bash
+# install from https://ollama.com (CPU or GPU - it picks automatically)
+ollama pull qwen2.5:7b      # ~4.7 GB, good tool calling, 8 GB RAM+
+ollama pull llama3.2:3b     # ~2 GB, lighter
+ollama pull llava           # vision (or qwen2.5vl) for screenshots and scans
+sakha --check               # shows ollama reachable / model present / order
+```
+
+**Adding a third engine** is one class: copy `OllamaClient` in
+[`sakha/llm.py`](../sakha/llm.py), implement `available()` and `chat()`, and return
+`{"text": ..., "tool_calls": [{"name": ..., "args": {...}}]}`. Register it in
+`LLM.order()`. Nothing else in the app changes.
+
+## 5b. Desktop control
+
+```json
+{
+  "allow_desktop_control": true,
+  "desktop_confirm": false
+}
+```
+
+- `allow_desktop_control` — the master switch for `desktop_action` and the window tools.
+- `desktop_confirm` — ask for a Yes/No before every click (slower, safer).
+- `pyautogui`'s fail-safe is on: slam the mouse into the top-left corner to abort.
+- Apps that run as administrator need Sakha started as administrator too.
+- Bengali/Hindi typing is pasted through the clipboard, so it works in any app.
 
 ---
 

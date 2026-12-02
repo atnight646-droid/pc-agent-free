@@ -88,15 +88,15 @@ def main() -> int:
     cfg["gemini_api_key"] = "test-key"
     steps = {"n": 0}
 
-    def fake_generate(contents, tools=None, system=None, temperature=0.4):
+    def fake_chat(messages, tools=None, system=None, temperature=0.4, **kwargs):
         steps["n"] += 1
         if steps["n"] == 1:
-            return {"candidates": [{"content": {"parts": [{"functionCall": {
-                "name": "memory_save", "args": {"key": "city", "value": "Kolkata"}}}]}}]}
-        return {"candidates": [{"content": {"parts": [{"text": "Mone rakhlam."}]}}]}
+            return {"text": "", "provider": "stub", "tool_calls": [
+                {"name": "memory_save", "args": {"key": "city", "value": "Kolkata"}}]}
+        return {"text": "Mone rakhlam.", "tool_calls": [], "provider": "stub"}
 
     agent = Agent(cfg, mem, confirm=lambda _p: True)
-    agent.gemini.generate = fake_generate
+    agent.llm.chat = fake_chat
     answer = agent.ask("amar city mone rakho")
     check("agent runs a tool then answers", answer == "Mone rakhlam.")
     check("tool call reached memory", memtools.memory_get("city")["value"] == "Kolkata")
@@ -105,14 +105,14 @@ def main() -> int:
     steps["n"] = 0
     blocked = Agent(cfg, mem, confirm=lambda _p: False)
 
-    def fake_delete(contents, tools=None, system=None, temperature=0.4):
+    def fake_delete(messages, tools=None, system=None, temperature=0.4, **kwargs):
         steps["n"] += 1
         if steps["n"] == 1:
-            return {"candidates": [{"content": {"parts": [{"functionCall": {
-                "name": "clean_recycle_bin", "args": {}}}]}}]}
-        return {"candidates": [{"content": {"parts": [{"text": "cancel"}]}}]}
+            return {"text": "", "provider": "stub", "tool_calls": [
+                {"name": "clean_recycle_bin", "args": {}}]}
+        return {"text": "cancel", "tool_calls": [], "provider": "stub"}
 
-    blocked.gemini.generate = fake_delete
+    blocked.llm.chat = fake_delete
     check("declined destructive tool is skipped", blocked.ask("trash khali koro") == "cancel")
 
     # 7. plugins
@@ -153,22 +153,22 @@ def main() -> int:
     check("example prompts", len(examples("en")) >= 4)
     check("theme presets", len(THEME_PRESETS) >= 3)
 
-    from sakha.llm import Gemini, GeminiError
+    from sakha.llm import GeminiClient, LLMError
 
     try:
-        Gemini("", "gemini-2.5-flash").generate([{"role": "user", "parts": [{"text": "hi"}]}])
+        GeminiClient("", "gemini-2.5-flash").chat([{"role": "user", "text": "hi"}])
         raised = False
-    except GeminiError:
+    except LLMError:
         raised = True
-    check("missing key raises GeminiError", raised)
-    chain = Gemini("k", "custom-model")._models()
-    check("model fallback chain", chain[0] == "custom-model" and len(chain) >= 3, str(chain[:3]))
+    check("missing key raises LLMError", raised)
+    models = GeminiClient("k", "custom-model")._models()
+    check("model fallback chain", models[0] == "custom-model" and len(models) >= 3, str(models[:3]))
 
     # 10. agent events + cancel
     seen: list[str] = []
     steps["n"] = 0
     ev_agent = Agent(cfg, mem, on_event=lambda kind, _p: seen.append(kind))
-    ev_agent.gemini.generate = fake_generate
+    ev_agent.llm.chat = fake_chat
     ev_agent.ask("events test")
     check("tool events emitted", "tool_start" in seen and "tool_end" in seen, str(seen))
 
@@ -198,6 +198,127 @@ def main() -> int:
     check("empty repo: first write has no branch", "branch" not in (puts[0][2] or {}))
     check("empty repo: later writes use the branch", (puts[1][2] or {}).get("branch") == "main")
     check("push reports the files", len(result["files_written"]) == 2)
+
+    # 12. read every file type
+    from sakha.tools import pdfout, readers
+
+    docs = tmp / "docs"
+    docs.mkdir(exist_ok=True)
+    (docs / "a.txt").write_text("hello sakha", encoding="utf-8")
+    (docs / "b.csv").write_text("name,mark\nAt,90\n", encoding="utf-8")
+
+    import docx as _docx
+
+    d = _docx.Document()
+    d.add_paragraph("assignment question 1")
+    d.add_paragraph("answer text")
+    d.save(str(docs / "c.docx"))
+
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    wb.active.append(["roll", "name"])
+    wb.active.append([1, "At Night"])
+    wb.save(str(docs / "d.xlsx"))
+
+    from pptx import Presentation
+
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[5])
+    slide.shapes.title.text = "slide title"
+    prs.save(str(docs / "e.pptx"))
+
+    import fitz
+
+    pdf_doc = fitz.open()
+    page = pdf_doc.new_page()
+    page.insert_text((60, 80), "this is a real pdf page with enough text to count as text", fontsize=11)
+    pdf_doc.save(str(docs / "f.pdf"))
+    pdf_doc.close()
+
+    for name, needle in (("a.txt", "sakha"), ("b.csv", "At,90"), ("c.docx", "assignment"),
+                         ("d.xlsx", "At Night"), ("e.pptx", "slide title"), ("f.pdf", "real pdf")):
+        got = readers.read_file(str(docs / name))
+        check(f"read_file {name}", needle in got.get("text", ""), got.get("kind", ""))
+
+    check("file_summary", "preview" in readers.file_summary(str(docs / "c.docx")))
+    check("pdf_info", pdfout.pdf_info(str(docs / "f.pdf"))["text_layer"] == "text")
+
+    # 13. make PDFs
+    made = pdfout.make_pdf("# Report\n\n- one\n- two\n\npara text", str(tmp / "out" / "note.pdf"), "Title")
+    check("make_pdf", Path(made["saved"]).is_file() and made["pages"] >= 1)
+    table = pdfout.table_to_pdf(["roll", "name"], [[1, "At"], [2, "Night"]], str(tmp / "out" / "t.pdf"), "Marks")
+    check("table_to_pdf", Path(table["saved"]).is_file())
+
+    from PIL import Image
+
+    img1 = tmp / "shot1.png"
+    Image.new("RGB", (200, 120), (20, 40, 90)).save(img1)
+    combo = pdfout.images_to_pdf([str(img1), str(img1)], str(tmp / "out" / "imgs.pdf"))
+    check("images_to_pdf", Path(combo["saved"]).is_file() and combo["pages"] == 2)
+
+    # 14. provider plumbing
+    from sakha.llm import GeminiClient, LLM, LLMError, OllamaClient, to_openai_tools
+
+    decls = declarations()
+    openai_tools = to_openai_tools(decls)
+    check("openai tools: lowercase schema", openai_tools[0]["function"]["parameters"]["type"] == "object")
+    check("openai tools: same count", len(openai_tools) == len(decls))
+
+    neutral = [
+        {"role": "user", "text": "hi", "images": [{"mime": "image/png", "b64": "AAA"}]},
+        {"role": "assistant", "text": "", "tool_calls": [{"name": "x", "args": {"a": 1}}]},
+        {"role": "tool", "text": "{}", "tool_name": "x"},
+    ]
+    g = GeminiClient("k", "m")._convert(neutral)
+    check("gemini: image becomes inlineData", any("inlineData" in p for p in g[0]["parts"]))
+    check("gemini: tool call becomes functionCall", any("functionCall" in p for p in g[1]["parts"]))
+    check("gemini: tool result becomes functionResponse", "functionResponse" in g[2]["parts"][0])
+
+    o = OllamaClient("http://127.0.0.1:1", "m")._convert(neutral)
+    check("ollama: image list", o[0].get("images") == ["AAA"])
+    check("ollama: tool call shape", o[1]["tool_calls"][0]["function"]["name"] == "x")
+    check("ollama: tool role", o[2]["role"] == "tool")
+
+    class FakeClient:
+        def __init__(self, name, ok=True, fail=False):
+            self.name, self._ok, self._fail, self.supports_vision = name, ok, fail, True
+
+        def available(self):
+            return self._ok, "stub"
+
+        def chat(self, *a, **k):
+            if self._fail:
+                raise LLMError("boom")
+            return {"text": "hello", "tool_calls": [], "provider": self.name}
+
+    chain = LLM(dict(cfg))
+    chain.gemini = FakeClient("gemini", ok=False)
+    chain.ollama = FakeClient("ollama")
+    check("auto prefers the running local model", chain.order()[0].name == "ollama")
+    check("llm chat", chain.chat([{"role": "user", "text": "hi"}])["text"] == "hello")
+
+    chain.ollama = FakeClient("ollama", fail=True)
+    chain.gemini = FakeClient("gemini")
+    check("fallback when the first provider fails",
+          chain.chat([{"role": "user", "text": "hi"}])["provider"] == "gemini")
+
+    chain.gemini = FakeClient("gemini", ok=False)
+    chain.ollama = FakeClient("ollama", ok=False)
+    try:
+        chain.chat([{"role": "user", "text": "hi"}])
+        raised = False
+    except LLMError:
+        raised = True
+    check("no provider -> clear LLMError", raised)
+
+    # 15. desktop control gate
+    from sakha.tools import desktop
+
+    cfg["allow_desktop_control"] = False
+    check("desktop blocked when switched off", "error" in desktop.desktop_action("click", 5, 5))
+    cfg["allow_desktop_control"] = True
+    check("desktop_status reports", "pyautogui_ready" in desktop.desktop_status())
 
     print()
     if failures:

@@ -1,5 +1,31 @@
 # Changelog
 
+## 4.0.0 — it can see, read and act
+
+### Added
+- **Ollama engine** (local, no key, CPU or GPU) next to Gemini, with `auto` mode:
+  local model first, cloud as fallback. Retries, timeouts and clear errors so a dead
+  engine never freezes the app.
+- **Vision**: `look_at_image`, `screen_and_ask` and a **Screen** button in the chat
+  that attaches a screenshot to your next question.
+- **Read any document**: `read_file` for PDF / Word / Excel / PowerPoint / CSV / code,
+  `ocr_pdf` for scanned pages, `file_summary` for a quick overview.
+- **Make PDFs**: `make_pdf` (markdown to A4), `table_to_pdf` (bordered table),
+  `images_to_pdf` (screenshots to PDF), `pdf_info`. Unicode font auto-picked so
+  Bengali/Hindi text renders.
+- **Desktop control**: `desktop_action` (move/click/double/right/drag/scroll/type/
+  hotkey/press/wait), `list_windows`, `focus_window`, `screen_size`, `desktop_status`.
+  Non-ASCII typing goes through the clipboard, so Bengali input works in any app.
+- Settings: provider picker, Ollama address + model, desktop-control switches.
+- 14 new tools (72 total).
+
+### Changed
+- `Agent` is provider agnostic: a neutral message format, so adding a third engine
+  means one class in `llm.py`.
+- `sakha --check` now reports Ollama reachability, the active provider order and every
+  optional library.
+- Requires `pymupdf`, `python-docx`, `openpyxl`, `python-pptx`, `pyautogui`.
+
 ## 3.0.0 — new name: Sakha
 
 - The project is now **Sakha** (সখা, "companion") — package `sakha`, command

@@ -11,18 +11,21 @@ from typing import Any
 def _bootstrap(cfg: dict[str, Any]):
     """Import tools, wire runtime + memory. Returns (cfg, mem, tools_module)."""
     from sakha import tools  # noqa: F401  (registers every built-in tool)
+    from sakha.llm import LLM
     from sakha.memory import Memory
     from sakha.plugins import load_plugins
-    from sakha.runtime import Runtime, set_runtime
+    from sakha.runtime import Runtime, set_llm, set_runtime
 
     mem = Memory()
-    set_runtime(Runtime(cfg, mem))
+    llm = LLM(cfg)
+    set_runtime(Runtime(cfg, mem, llm=llm))
+    set_llm(llm)
 
     folder = Path(cfg.get("plugins_dir") or (Path.home() / "Sakha" / "plugins"))
     loaded = load_plugins(folder)
     if loaded:
         print(f"plugins loaded: {', '.join(loaded)}")
-    return cfg, mem, tools
+    return cfg, mem, tools, llm
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -68,10 +71,10 @@ def main(argv: list[str] | None = None) -> int:
         return _check(cfg)
 
     if args.ask:
-        cfg, mem, _ = _bootstrap(cfg)
+        cfg, mem, _, llm = _bootstrap(cfg)
         from sakha.agent import Agent
 
-        agent = Agent(cfg, mem, notify=lambda m: print(f"  [{m}]"), confirm=_terminal_confirm)
+        agent = Agent(cfg, mem, notify=lambda m: print(f"  [{m}]"), confirm=_terminal_confirm, llm=llm)
         try:
             print(agent.ask(args.ask))
         except Exception as exc:  # noqa: BLE001
@@ -80,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     # ---- normal GUI start ----
-    cfg, mem, _ = _bootstrap(cfg)
+    cfg, mem, _, llm = _bootstrap(cfg)
     from sakha.agent import Agent
     from sakha.runtime import set_notifier
     from sakha.ui import BotUI
@@ -100,6 +103,7 @@ def main(argv: list[str] | None = None) -> int:
         notify=lambda m: ui.events.put(("status", m)),
         confirm=ui.ask_confirm,
         on_event=_event,
+        llm=llm,
     )
     ui.set_agent(agent)
     set_notifier(lambda msg: ui.events.put(("bot", msg)))
@@ -144,8 +148,35 @@ def _check(cfg: dict[str, Any]) -> int:
     print(f"  config      : {app_dir() / 'config.json'}")
     print(f"  workspace   : {cfg.get('workspace_dir')}")
 
-    print(f"  gemini key  : {'set' if cfg.get('gemini_api_key') else 'MISSING - Settings > Gemini API key'}")
-    ok &= bool(cfg.get("gemini_api_key"))
+    print(f"  gemini key  : {'set' if cfg.get('gemini_api_key') else 'not set (optional if Ollama works)'}")
+    print(f"  provider    : {cfg.get('llm_provider') or 'auto'}")
+
+    try:
+        from sakha.llm import LLM
+
+        probe = LLM(cfg)
+        status = probe.status()
+        print(f"  ollama      : {status['ollama']['detail']}")
+        print(f"  gemini      : {status['gemini']['detail']}")
+        print(f"  order       : {' -> '.join(status['active_order'])}")
+        if not status["gemini"]["ready"] and not status["ollama"]["ready"]:
+            ok = False
+    except Exception as exc:  # noqa: BLE001
+        print(f"  provider    : FAIL {exc}")
+        ok = False
+
+    for label, module, hint in (
+        ("pymupdf     ", "fitz", "pip install pymupdf"),
+        ("docx        ", "docx", "pip install python-docx"),
+        ("openpyxl    ", "openpyxl", "pip install openpyxl"),
+        ("pptx        ", "pptx", "pip install python-pptx"),
+        ("pyautogui   ", "pyautogui", "pip install pyautogui"),
+    ):
+        try:
+            __import__(module)
+            print(f"  {label}: ok")
+        except Exception:  # noqa: BLE001
+            print(f"  {label}: not installed ({hint})")
 
     try:
         import tkinter  # noqa: F401

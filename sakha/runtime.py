@@ -1,4 +1,4 @@
-"""Shared runtime holder: config, memory, and a way to talk to the UI."""
+"""Shared runtime holder: config, memory, LLM and a way to talk to the UI."""
 from __future__ import annotations
 
 from typing import Any, Callable
@@ -10,10 +10,12 @@ class Runtime:
         cfg: dict[str, Any],
         memory: Any,
         notify: Callable[[str], None] | None = None,
+        llm: Any = None,
     ) -> None:
         self.cfg = cfg
         self.memory = memory
         self.notify = notify or (lambda _msg: None)
+        self.llm = llm
 
 
 _runtime: Runtime | None = None
@@ -48,3 +50,15 @@ def notify(msg: str) -> None:
 
 def set_notifier(fn: Callable[[str], None]) -> None:
     get_runtime().notify = fn
+
+
+def set_llm(llm: Any) -> None:
+    get_runtime().llm = llm
+
+
+def llm() -> Any:
+    """The shared LLM, used by tools that need vision (images, OCR, screen)."""
+    rt = get_runtime()
+    if rt.llm is None:
+        raise RuntimeError("LLM set kora hoyni")
+    return rt.llm

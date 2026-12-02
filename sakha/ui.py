@@ -36,6 +36,7 @@ DEFAULT_THEME: dict[str, str] = {
 }
 
 MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest", "gemini-2.5-pro", "gemini-2.5-flash-lite"]
+PROVIDERS = ["auto", "ollama", "gemini"]
 LANGS = ["en", "bn"]
 
 
@@ -63,6 +64,7 @@ class BotUI:
         self.agent = None
         self.events: "queue.Queue[tuple]" = queue.Queue()
         self.busy = False
+        self.pending_images: list[dict[str, str]] = []
         self._drag = {"x": 0, "y": 0, "moved": False}
         self.icon = None
 
@@ -204,6 +206,10 @@ class BotUI:
                                   fg=t["text"], relief="flat", padx=10, pady=6, cursor="hand2",
                                   state="disabled")
         self.stop_btn.pack(side="right", padx=(0, 6))
+        self.screen_btn = tk.Button(entry_row, text=self.t("f_screen"), command=self.attach_screen,
+                                    bg=t["input"], fg=t["text"], relief="flat", padx=8, pady=6,
+                                    cursor="hand2")
+        self.screen_btn.pack(side="right", padx=(0, 6))
 
         self.chat.withdraw()
         self._append("bot", self.t("welcome", name=self.name))
@@ -265,7 +271,9 @@ class BotUI:
         if not text or self.busy or self.agent is None:
             return
         self.entry.delete(0, "end")
-        self._append("user", text)
+        images = self.pending_images
+        self.pending_images = []
+        self._append("user", text + ("  [screenshot]" if images else ""))
         self.busy = True
         self.send_btn.configure(state="disabled")
         self.stop_btn.configure(state="normal")
@@ -273,7 +281,7 @@ class BotUI:
 
         def worker() -> None:
             try:
-                reply = self.agent.ask(text)
+                reply = self.agent.ask(text, images=images)
             except Exception as exc:  # noqa: BLE001
                 reply = f"[error] {exc}"
             finally:
@@ -287,6 +295,21 @@ class BotUI:
             return
         self.agent.cancel()
         self.status.configure(text=self.t("stopping"))
+
+    def attach_screen(self) -> None:
+        """Grab the screen and attach it to the next message, so Sakha can see it."""
+        try:
+            from .llm import image_part
+            from .tools.extra import screenshot_screen
+
+            shot = screenshot_screen("")
+            if "error" in shot:
+                self.status.configure(text=self.t("screen_fail", error=shot["error"]))
+                return
+            self.pending_images = [image_part(shot["saved"])]
+            self.status.configure(text=self.t("screen_attached"))
+        except Exception as exc:  # noqa: BLE001
+            self.status.configure(text=self.t("screen_fail", error=str(exc)[:80]))
 
     # ----------------------------------------------------------- event loop
     def _pump(self) -> None:
@@ -473,16 +496,24 @@ class BotUI:
 
         # --- Keys
         keys_tab = page()
-        field(keys_tab, 0, "gemini_api_key", t("f_gemini_key"), secret=True)
+        tk.Label(keys_tab, text=t("f_provider"), bg=th["bg"], fg=th["text"], anchor="w",
+                 font=("Segoe UI", 9)).grid(row=0, column=0, sticky="w", padx=10, pady=(8, 0))
+        provider_var = tk.StringVar(value=str(self.cfg.get("llm_provider") or "auto"))
+        ttk.Combobox(keys_tab, textvariable=provider_var, values=PROVIDERS).grid(
+            row=1, column=0, sticky="ew", padx=10)
+        field(keys_tab, 2, "ollama_url", t("f_ollama_url"))
+        field(keys_tab, 4, "ollama_model", t("f_ollama_model"))
+        field(keys_tab, 6, "gemini_api_key", t("f_gemini_key"), secret=True)
         tk.Label(keys_tab, text=t("f_model"), bg=th["bg"], fg=th["text"], anchor="w",
-                 font=("Segoe UI", 9)).grid(row=2, column=0, sticky="w", padx=10, pady=(8, 0))
+                 font=("Segoe UI", 9)).grid(row=8, column=0, sticky="w", padx=10, pady=(8, 0))
         model_var = tk.StringVar(value=str(self.cfg.get("gemini_model") or MODELS[0]))
-        ttk.Combobox(keys_tab, textvariable=model_var, values=MODELS).grid(row=3, column=0, sticky="ew", padx=10)
-        field(keys_tab, 4, "github_token", t("f_github"), secret=True)
-        field(keys_tab, 6, "github_owner", t("f_github_owner"))
-        field(keys_tab, 8, "google_drive_credentials", t("f_drive"))
-        tk.Label(keys_tab, text=t("key_note"), bg=th["bg"], fg=th["muted"],
-                 font=("Segoe UI", 8)).grid(row=10, column=0, sticky="w", padx=10, pady=8)
+        ttk.Combobox(keys_tab, textvariable=model_var, values=MODELS).grid(row=9, column=0, sticky="ew", padx=10)
+        field(keys_tab, 10, "github_token", t("f_github"), secret=True)
+        field(keys_tab, 12, "github_owner", t("f_github_owner"))
+        field(keys_tab, 14, "google_drive_credentials", t("f_drive"))
+        tk.Label(keys_tab, text=t("provider_note") + "  " + t("key_note"), bg=th["bg"], fg=th["muted"],
+                 font=("Segoe UI", 8), wraplength=520, justify="left").grid(
+            row=16, column=0, sticky="w", padx=10, pady=8)
         nb.add(keys_tab, text=t("tab_keys"))
 
         # --- Behaviour
@@ -513,6 +544,16 @@ class BotUI:
         lang_var = tk.StringVar(value=self.lang)
         ttk.Combobox(beh_tab, textvariable=lang_var, values=LANGS, width=8).grid(row=7, column=0,
                                                                                 sticky="w", padx=10)
+
+        desktop_var = tk.BooleanVar(value=bool(self.cfg.get("allow_desktop_control", True)))
+        tk.Checkbutton(beh_tab, text=t("f_allow_desktop"), variable=desktop_var, bg=th["bg"],
+                       fg=th["text"], selectcolor=th["input"], activebackground=th["bg"],
+                       activeforeground=th["text"], anchor="w").grid(row=8, column=0, sticky="w",
+                                                                     padx=10, pady=(10, 0))
+        click_confirm_var = tk.BooleanVar(value=bool(self.cfg.get("desktop_confirm", False)))
+        tk.Checkbutton(beh_tab, text=t("f_desktop_confirm"), variable=click_confirm_var, bg=th["bg"],
+                       fg=th["text"], selectcolor=th["input"], activebackground=th["bg"],
+                       activeforeground=th["text"], anchor="w").grid(row=9, column=0, sticky="w", padx=10)
         nb.add(beh_tab, text=t("tab_behaviour"))
 
         # --- Look
@@ -602,6 +643,9 @@ class BotUI:
             self.cfg["persona"] = persona.get("1.0", "end").strip()
             self.cfg["confirm_destructive"] = bool(confirm_var.get())
             self.cfg["tray"] = bool(tray_var.get())
+            self.cfg["llm_provider"] = provider_var.get().strip() or "auto"
+            self.cfg["allow_desktop_control"] = bool(desktop_var.get())
+            self.cfg["desktop_confirm"] = bool(click_confirm_var.get())
             try:
                 self.cfg["max_tool_steps"] = int(steps_var.get())
             except (tk.TclError, ValueError):
@@ -616,24 +660,29 @@ class BotUI:
             self.cfg["theme"] = theme
             save_config(self.cfg)
             if self.agent is not None:
-                from .llm import Gemini
-
-                self.agent.gemini = Gemini(self.cfg["gemini_api_key"], self.cfg["gemini_model"],
-                                           on_retry=self.agent.notify)
-                self.agent.max_steps = int(self.cfg["max_tool_steps"])
-                self.agent.reload_prompt()
+                self.agent.reload_llm()
             messagebox.showinfo(self.name, t("saved"), parent=win)
             win.destroy()
 
         def test_key() -> None:
-            from .llm import Gemini
+            from .llm import LLM
 
+            probe = dict(self.cfg)
+            probe.update({
+                "gemini_api_key": entries["gemini_api_key"].get().strip(),
+                "gemini_model": model_var.get().strip() or MODELS[0],
+                "ollama_url": entries["ollama_url"].get().strip(),
+                "ollama_model": entries["ollama_model"].get().strip(),
+                "llm_provider": provider_var.get().strip() or "auto",
+            })
             try:
-                reply = Gemini(entries["gemini_api_key"].get().strip(),
-                               model_var.get().strip() or MODELS[0]).ping()
-                messagebox.showinfo(self.name, t("key_ok", reply=reply[:60]), parent=win)
+                client = LLM(probe)
+                reply = client.ping()
+                status = client.status()
+                detail = f"{reply[:50]}\ngemini: {status['gemini']['detail']}\nollama: {status['ollama']['detail']}"
+                messagebox.showinfo(self.name, t("key_ok", reply=detail), parent=win)
             except Exception as exc:  # noqa: BLE001
-                messagebox.showerror(self.name, t("key_fail", error=str(exc)[:300]), parent=win)
+                messagebox.showerror(self.name, t("key_fail", error=str(exc)[:400]), parent=win)
 
         footer = tk.Frame(win, bg=th["bg"])
         footer.pack(fill="x", padx=12, pady=(0, 12))

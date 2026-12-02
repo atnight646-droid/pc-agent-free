@@ -4,8 +4,15 @@
 
 A local, API-driven companion that lives on your own Windows PC. A small bot
 floats on top of your screen all the time; click it and you get a text box.
-It runs on **Google Gemini's free API** and **your own** keys — nothing is
-bundled, no key ever leaves your machine, and every action happens on your PC.
+
+It runs on **your own** engine: a local **Ollama** model (no key, works offline,
+CPU or GPU) or **Google Gemini's free API** — or both, with automatic fallback.
+Nothing is bundled, no key ever leaves your machine, and every action happens on
+your PC.
+
+Sakha can **see your screen**, **read any document** (PDF, Word, Excel, PowerPoint,
+CSV, images, scans), **drive real Windows apps** with the mouse and keyboard, and
+**make PDFs** from what it finds.
 
 Everything is local: the memory database, the browser profile, the config, and
 the code it writes for you.
@@ -32,9 +39,14 @@ the code it writes for you.
 | **GitHub** | create a **public** repo and push files — one command publishes the code it just wrote for you |
 | **Google Drive** | list, search, upload, download, create folders, trash, empty trash, quota |
 | **Everyday** | clipboard read/write, full-screen screenshots, open any file or folder, timed reminders that pop on screen |
+| **Read anything** | `read_file` handles txt/code/csv, PDF, Word, Excel, PowerPoint, images; `ocr_pdf` reads scanned papers page by page with the vision model |
+| **Make PDFs** | `make_pdf` (markdown to A4), `table_to_pdf` (real bordered table), `images_to_pdf` (screenshots to PDF) |
+| **See the screen** | `screenshot_screen`, `look_at_image`, `screen_and_ask` — "ei window e ki ache", "ei error ta ki bolche" |
+| **Drive the desktop** | `desktop_action` moves, clicks, types, hotkeys and drags inside real apps (MySQL Workbench, Excel, Settings); `focus_window` brings a window to the front |
+| **Local engine** | Ollama (llama, qwen, gemma, mistral...) with tool calling — no key, no quota, offline |
 | **Memory** | SQLite database on your PC: chat history, long-term notes, action log |
 
-58 tools ship in the box, and you can add more without touching the source.
+72 tools ship in the box, and you can add more without touching the source.
 
 ### Built to be friendly
 
@@ -45,12 +57,30 @@ the code it writes for you.
 - **Example chips** — eight ready prompts, one tap to try.
 - **Activity window** — exactly what the bot did, with arguments and results.
 - **English or Bengali** window labels, four colour presets, your own bot name.
-- **Free-tier safe:** rate limits are retried with backoff and the call falls back
-  through other Gemini models instead of failing.
+- **Never stuck:** rate limits are retried with backoff, the call falls back through
+  other Gemini models, and if Gemini is down the local Ollama model answers instead.
+- **Sees your screen:** one button attaches a screenshot to your question.
+- **Works on any PC:** CPU or GPU, Ollama or cloud — nothing assumes NVIDIA.
 
 ---
 
 ## Install
+
+### Local engine first (no key at all)
+
+```bash
+# 1. install Ollama: https://ollama.com  (Windows installer, CPU or GPU)
+ollama pull qwen2.5:7b        # a good all-round model with tool calling
+# or a smaller one for 8 GB RAM:  ollama pull llama3.2:3b
+# vision:  ollama pull llava   (or qwen2.5vl)
+
+# 2. tell Sakha to use it
+sakha --set llm_provider ollama
+sakha --check                 # shows whether Ollama is reachable
+```
+
+`llm_provider: "auto"` (the default) uses Ollama when it is running and falls back
+to Gemini otherwise, so you can keep both.
 
 ### Option A — pip from the repo (any OS, Python 3.10+)
 
@@ -225,7 +255,7 @@ sakha/
   cli.py                    argument parsing, startup, --check
   config.py                 local config + secrets
   memory.py                 SQLite memory
-  llm.py                    Gemini client: retries, model fallback
+  llm.py                    Ollama + Gemini clients, retries, fallback, vision
   agent.py                  function-calling loop, events, cancel, confirmations
   i18n.py                   window labels (English / Bengali), theme presets
   plugins.py                loads your own tools from a folder
@@ -238,13 +268,16 @@ sakha/
     browser.py              Playwright Chrome + YouTube + online compiler
     code.py                 run_code, write_code_file, read_file_text
     extra.py                search, zip, clipboard, screenshots, reminders
+    readers.py              read PDF/Word/Excel/PowerPoint/images, OCR, vision
+    pdfout.py               make_pdf, table_to_pdf, images_to_pdf
+    desktop.py              mouse, keyboard, windows (pyautogui + win32)
     github.py               create repo, push files, publish_code
     drive.py                Google Drive
     memtools.py             remember / recall / action log
 examples/plugins/           ready-made plugin examples
 docs/CUSTOMIZE.md           rename, recolour, persona, plugins, new model
 docs/PLAN.md                roadmap: what is next and why
-tests/smoke_test.py         45 checks, no API key needed
+tests/smoke_test.py         60 checks, no API key needed
 tests/ui_test.py            14 checks, headless UI test
 ```
 
@@ -268,6 +301,11 @@ python tests/ui_test.py
   screen and finish it there. Microsoft Store apps need *Settings → Apps*.
 - **Drive error** → the `credentials.json` path is wrong or the Drive API is not
   enabled for that Google Cloud project.
+- **Ollama says "model nei"** → `ollama pull <model>` with exactly the name in Settings.
+- **Desktop clicks do nothing** → some apps must run elevated; start Sakha as admin.
+  Turn on *Ask before every click* if you want a safety net.
+- **Bengali text missing in a PDF** → install a Unicode font (Windows has Nirmala UI)
+  or set `pdf_font` to a .ttf path.
 - **No tray icon (Linux)** → `sudo apt install python3-tk` for tkinter; the bot works
   without the tray.
 

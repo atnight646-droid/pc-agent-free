@@ -15,8 +15,11 @@ APP_NAME = "sakha"
 
 DEFAULTS: dict[str, Any] = {
     # --- API keys: the user fills these in, they are never shipped ---
+    "llm_provider": "auto",  # auto | ollama | gemini
     "gemini_api_key": "",
     "gemini_model": "gemini-2.5-flash",
+    "ollama_url": "http://localhost:11434",
+    "ollama_model": "qwen2.5:7b",
     "github_token": "",
     "github_owner": "",
     "google_drive_credentials": "",
@@ -25,6 +28,9 @@ DEFAULTS: dict[str, Any] = {
     "browser_profile_dir": "",
     "browser_channel": "chrome",
     "confirm_destructive": True,
+    "allow_desktop_control": True,
+    "desktop_confirm": False,
+    "pdf_font": "",
     "tray": True,
     "max_tool_steps": 12,
     "bot_pos": "",
