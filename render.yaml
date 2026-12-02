@@ -1,0 +1,22 @@
+# Render blueprint - https://render.com/docs/blueprint-spec
+# Free plan: the site sleeps after 15 minutes idle and wakes on the next visit.
+# The free plan has no persistent disk, so the SQLite file resets on redeploy.
+# Attach a paid disk (mount path /var/data) and set SAKHA_DB to
+# /var/data/site.db if you want comments and reviews to survive deploys.
+services:
+  - type: web
+    name: sakha-site
+    runtime: python
+    plan: free
+    buildCommand: pip install -r web/requirements.txt
+    startCommand: gunicorn --chdir web app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.6"
+      - key: SAKHA_DB
+        value: /opt/render/project/src/web/data/site.db
+      - key: SAKHA_ZIP_URL
+        value: https://github.com/atnight646-droid/pc-agent-free/archive/refs/heads/main.zip
+      - key: SAKHA_REPO_URL
+        value: https://github.com/atnight646-droid/pc-agent-free

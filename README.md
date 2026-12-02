@@ -21,6 +21,8 @@ the code it writes for you.
 - **Repo:** <https://github.com/atnight646-droid/pc-agent-free> (MIT, free for everyone)
 - **Make it yours:** rename it, recolour it, change its personality, add your own
   tools as plugins — see [docs/CUSTOMIZE.md](docs/CUSTOMIZE.md)
+- **Website:** comments, reviews, likes and a one-click install button — see
+  [docs/WEBSITE.md](docs/WEBSITE.md) (deploys on Render free)
 - **What's next:** [docs/PLAN.md](docs/PLAN.md) &nbsp;·&nbsp; **changes:** [CHANGELOG.md](CHANGELOG.md)
 
 ---
@@ -217,6 +219,28 @@ sakha --config                          # print the config file path
 
 ---
 
+## Website (comments, reviews, one-click install)
+
+`web/` is a small Flask site around the app:
+
+```bash
+pip install -r web/requirements.txt
+python web/app.py            # http://127.0.0.1:5000
+python web/test_api.py       # 23 checks
+```
+
+- **Reviews** with 1–5 stars and an average rating, **comments**, and a **like**
+  button on both (one like per visitor per item).
+- **Free install for everyone:** a `Download ZIP` button and a
+  `powershell -c "irm <site>/install.ps1 | iex"` one-liner that installs Sakha,
+  its packages and a desktop shortcut on Windows.
+- Moderation endpoint (`SAKHA_ADMIN` token), HTML stripped, links neutralised,
+  6 posts per IP per 10 minutes.
+- Deploy: Render reads `render.yaml` (`New → Blueprint`). Full guide in
+  [docs/WEBSITE.md](docs/WEBSITE.md).
+
+---
+
 ## Safety
 
 - Anything destructive (delete, uninstall, close apps, empty trash) asks for a
@@ -286,6 +310,8 @@ sakha/
     github.py               create repo, push files, publish_code
     drive.py                Google Drive
     memtools.py             remember / recall / action log
+web/                        the website: landing page, comments, reviews, installer
+render.yaml                 Render blueprint for the website
 examples/plugins/           ready-made plugin examples
 docs/CUSTOMIZE.md           rename, recolour, persona, plugins, new model
 docs/PLAN.md                roadmap: what is next and why
