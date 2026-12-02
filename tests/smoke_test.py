@@ -601,6 +601,36 @@ def main() -> int:
     check("planner verdict", outcome["verdict"] == "done")
     check("planner created a task", outcome["task_id"] > 0)
 
+    # 29. phone bridge (Telegram) - logic only, no network
+    from sakha.bridge import TelegramBridge, parse_update
+
+    sample = {"update_id": 7, "message": {"chat": {"id": 4242}, "text": "  hello sakha  "}}
+    check("parse_update reads a message", parse_update(sample) == (4242, "hello sakha"))
+    check("parse_update ignores non-text", parse_update({"message": {"chat": {"id": 1}}}) is None)
+
+    no_token = TelegramBridge("", 4242)
+    check("bridge needs a token", no_token.available()[0] is False)
+    check("bridge send without token fails", no_token.send("hi") is False)
+    check("bridge poll without token is empty", no_token.poll_once() == [])
+
+    with_token = TelegramBridge("123:abc", 4242)
+    check("bridge ready with a token", with_token.available()[0] is True)
+    check("bridge keeps the chat id", with_token.chat_id == 4242)
+
+    # 30. usage report + region OCR error path
+    from sakha.tools import memtools
+
+    usage.reset()
+    usage.bump("llm_calls", 3)
+    usage.bump_provider("gemini")
+    check("usage report names the engine", "gemini" in usage.report())
+    report = memtools.usage_report()
+    check("usage_report tool returns a summary", report["llm_calls"] == 3 and "text" in report)
+
+    region = readers.screen_region_ask("ki ache", 0, 0, 100, 100)
+    check("region ask fails cleanly without a display",
+          "error" in region or "answer" in region, str(region)[:80])
+
     print()
     if failures:
         print(f"{len(failures)} FAILED: {', '.join(failures)}")

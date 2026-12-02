@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -253,6 +254,45 @@ def screen_and_ask(question: str) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001
         return {"saved": shot["saved"], "error": f"vision fail: {exc}"}
     return {"saved": shot["saved"], "answer": answer}
+
+
+@tool(
+    "screen_region_ask",
+    "Screenshot only a part of the screen and ask about it - a table, a chart, an error box. "
+    "Give width/height 0 to use the whole screen.",
+    OBJ(
+        {
+            "question": S("What to find out about that part"),
+            "x": I("Left edge in pixels"),
+            "y": I("Top edge in pixels"),
+            "width": I("Width in pixels (0 = whole screen)"),
+            "height": I("Height in pixels (0 = whole screen)"),
+        },
+        required=["question"],
+    ),
+)
+def screen_region_ask(question: str, x: int = 0, y: int = 0,
+                      width: int = 0, height: int = 0) -> dict[str, Any]:
+    try:
+        from PIL import ImageGrab
+    except ImportError:
+        return {"error": "Pillow nei: pip install Pillow"}
+
+    from ..config import app_dir
+
+    shots = app_dir() / "screenshots"
+    shots.mkdir(parents=True, exist_ok=True)
+    path = shots / f"region-{time.strftime('%Y%m%d-%H%M%S')}.png"
+    box = (x, y, x + width, y + height) if width > 0 and height > 0 else None
+    try:
+        ImageGrab.grab(bbox=box).save(path)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": f"screenshot fail: {exc}"}
+    try:
+        answer = _vision(path, question)
+    except Exception as exc:  # noqa: BLE001
+        return {"saved": str(path), "error": f"vision fail: {exc}"}
+    return {"saved": str(path), "region": box, "answer": answer}
 
 
 @tool(

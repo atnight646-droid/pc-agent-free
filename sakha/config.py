@@ -29,6 +29,10 @@ DEFAULTS: dict[str, Any] = {
     "openai_api_key": "",
     "openai_model": "",
     "openai_label": "",
+    # --- phone bridge (optional) ---
+    "bridge_enabled": False,
+    "telegram_token": "",
+    "telegram_chat_id": "",
     "github_token": "",
     "github_owner": "",
     "google_drive_credentials": "",

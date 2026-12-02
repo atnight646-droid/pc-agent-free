@@ -1,5 +1,25 @@
 # Changelog
 
+## 9.1.0 - phone bridge, usage meter, region OCR
+
+### Talk to Sakha from your phone
+- **Telegram bridge**: put a bot token (and once, your chat id) in Settings and the PC
+  answers messages from your phone. Messages from other chat ids are ignored.
+- `telegram_send` lets the agent push a message to your phone ("report ready").
+- `telegram_status` shows whether it is configured.
+
+### Usage meter
+- Counts model calls, tool calls, approximate tokens and **which engine answered**.
+- `sakha --usage` from the terminal, `usage_report` from the chat.
+
+### Screen region OCR
+- `screen_region_ask(x, y, width, height, question)` grabs only that part of the screen
+  and asks the vision model about it - a table, a chart, an error box.
+
+### Fixed
+- `readers.screen_region_ask` was missing its `time` import (caught by the test suite).
+- 4 new tools (101 total).
+
 ## 9.0.0 - reads your own files, and finishes big jobs
 
 ### Local document index (RAG)

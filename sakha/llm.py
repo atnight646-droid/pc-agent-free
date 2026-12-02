@@ -787,6 +787,7 @@ class LLM:
                 usage.bump("llm_calls")
                 usage.bump("prompt_chars", sum(len(m.get("text") or "") for m in messages))
                 usage.bump("reply_chars", len(reply.get("text") or ""))
+                usage.bump_provider(self.last_provider)
             except Exception:  # noqa: BLE001
                 pass
             return reply

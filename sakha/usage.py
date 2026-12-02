@@ -17,6 +17,20 @@ _counts: dict[str, int] = {
     "errors": 0,
     "retries": 0,
 }
+_providers: dict[str, int] = {}
+
+
+def bump_provider(name: str) -> None:
+    """Count how many answers each engine produced."""
+    if not name:
+        return
+    with _lock:
+        _providers[name] = _providers.get(name, 0) + 1
+
+
+def providers() -> dict[str, int]:
+    with _lock:
+        return dict(_providers)
 
 
 def bump(kind: str, amount: int = 1) -> None:
@@ -29,13 +43,25 @@ def snapshot() -> dict[str, Any]:
         data = dict(_counts)
     # rough token estimate: ~4 characters per token
     data["tokens_estimate"] = (data["prompt_chars"] + data["reply_chars"]) // 4
+    data["by_engine"] = providers()
     return data
+
+
+def report() -> str:
+    """A short human readable line for the CLI and the chat."""
+    data = snapshot()
+    engines = ", ".join(f"{name} {count}" for name, count in data["by_engine"].items()) or "none yet"
+    return (
+        f"{data['llm_calls']} model calls, {data['tool_calls']} tool calls, "
+        f"~{data['tokens_estimate']} tokens, {data['errors']} errors. Engines: {engines}"
+    )
 
 
 def reset() -> None:
     with _lock:
         for key in _counts:
             _counts[key] = 0
+        _providers.clear()
 
 
 def flush_to(memory: Any) -> None:

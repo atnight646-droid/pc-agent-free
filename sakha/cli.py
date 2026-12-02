@@ -68,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--provider", choices=["auto", "ollama", "gemini"],
                         help="switch engine instantly and save it")
     parser.add_argument("--update", action="store_true", help="check GitHub for a newer version")
+    parser.add_argument("--usage", action="store_true", help="show the usage meter and exit")
     parser.add_argument("--logs", action="store_true", help="show the last lines of the crash log")
     parser.add_argument("--no-stream", action="store_true", help="print the answer only when it is done")
     parser.add_argument("--check", action="store_true", help="check the setup and exit")
@@ -104,6 +105,12 @@ def main(argv: list[str] | None = None) -> int:
         from sakha.updater import summary as update_summary
 
         print(update_summary())
+        return 0
+
+    if args.usage:
+        from sakha import usage
+
+        print(usage.report())
         return 0
 
     if args.logs:
@@ -263,11 +270,37 @@ def main(argv: list[str] | None = None) -> int:
         watcher = Watcher(mem, _on_new_file)
         watcher.start()
 
+    # ---- phone bridge (Telegram) ----
+    bridge = None
+    if cfg.get("bridge_enabled") and cfg.get("telegram_token"):
+        from sakha.bridge import TelegramBridge
+
+        def _from_phone(text: str) -> str:
+            if ui.busy:
+                return "Ekhon ekta kaj cholche, ektu pore pathao."
+            ui.busy = True
+            ui.events.put(("busy", True))
+            try:
+                answer = agent.ask(text)
+            except Exception as exc:  # noqa: BLE001
+                answer = f"[error] {exc}"
+            finally:
+                ui.events.put(("busy", False))
+            ui.events.put(("bot", f"[phone] {text}\n{answer}"))
+            return answer
+
+        bridge = TelegramBridge(cfg.get("telegram_token"), cfg.get("telegram_chat_id"),
+                                 _from_phone)
+        if not bridge.start():
+            ui.events.put(("status", f"telegram: {bridge.last_error}"))
+
     def _cleanup() -> None:
         if scheduler is not None:
             scheduler.stop()
         if watcher is not None:
             watcher.stop()
+        if bridge is not None:
+            bridge.stop()
         if hotkey_listener is not None:
             hotkey_listener.stop()
         try:

@@ -55,9 +55,11 @@ the code it writes for you.
 | **Recipes** | `recipe_save` turns your last tool calls into a named recipe; `recipe_run` replays it with `$path` placeholders |
 | **Own documents** | `index_folder` reads your PDF/Word/Excel/notes into a local FTS5 index; `search_docs` answers from them with file paths. Offline |
 | **Deep work** | `deep_task` plans a big job in 3-6 steps, runs them, then verifies the result and fixes what is missing |
+| **From your phone** | optional Telegram bridge: message the bot, the PC answers; `telegram_send` pushes a note back to your phone |
+| **Usage meter** | model calls, tool calls, tokens and which engine answered (`sakha --usage`) |
 | **Automation** | scheduled jobs (`schedule_add`), a global hotkey, reminders, and a folder-cleanup habit you never have to remember |
 
-97 tools ship in the box, and you can add more without touching the source.
+101 tools ship in the box, and you can add more without touching the source.
 
 ### Built to be friendly
 
@@ -241,6 +243,7 @@ sakha --tools                           # list every tool (plugins included)
 sakha --ask "downloads organise koro"   # one question, terminal only
 sakha --provider ollama                 # switch engine instantly
 sakha --update                          # is there a newer version?
+sakha --usage                           # model calls, tokens, per engine
 sakha --logs                            # last lines of the crash log
 sakha --set bot_name Nova               # change a config value
 sakha --config                          # print the config file path

@@ -63,3 +63,17 @@ def memory_recent_actions(limit: int = 15) -> dict[str, Any]:
 )
 def memory_clear_chat() -> dict[str, Any]:
     return {"deleted_messages": memory().clear_messages()}
+
+
+@tool(
+    "usage_report",
+    "How much work this session has done: model calls, tool calls, tokens and which "
+    "engine answered.",
+    OBJ({}),
+)
+def usage_report() -> dict[str, Any]:
+    from .. import usage
+
+    data = usage.snapshot()
+    data["text"] = usage.report()
+    return data
