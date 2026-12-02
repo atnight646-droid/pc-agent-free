@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sakha"
-version = "9.1.0"
+version = "9.2.0"
 description = "Sakha - your local Gemini-powered desktop companion for Windows: floating bot, Chrome control, file cleanup, app manager, Google Drive and GitHub tools"
 readme = "README.md"
 requires-python = ">=3.10"

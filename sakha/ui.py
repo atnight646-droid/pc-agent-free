@@ -15,7 +15,7 @@ import sys
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import colorchooser, messagebox, ttk
+from tkinter import colorchooser, filedialog, messagebox, ttk
 from typing import Any, Callable
 
 from .config import app_dir, save_config
@@ -65,6 +65,7 @@ class BotUI:
         self.events: "queue.Queue[tuple]" = queue.Queue()
         self.busy = False
         self.pending_images: list[dict[str, str]] = []
+        self.pending_files: list[str] = []
         self._streaming = False
         self._streamed = ""
         self._drag = {"x": 0, "y": 0, "moved": False}
@@ -217,6 +218,10 @@ class BotUI:
                                     bg=t["input"], fg=t["text"], relief="flat", padx=8, pady=6,
                                     cursor="hand2")
         self.screen_btn.pack(side="right", padx=(0, 6))
+        self.file_btn = tk.Button(entry_row, text="File", command=self.attach_file,
+                                  bg=t["input"], fg=t["text"], relief="flat", padx=8, pady=6,
+                                  cursor="hand2")
+        self.file_btn.pack(side="right", padx=(0, 6))
 
         self.chat.withdraw()
         self._append("bot", self.t("welcome", name=self.name))
@@ -312,8 +317,18 @@ class BotUI:
             return
         self.entry.delete(0, "end")
         images = self.pending_images
+        files = self.pending_files
         self.pending_images = []
-        self._append("user", text + ("  [screenshot]" if images else ""))
+        self.pending_files = []
+        outgoing = text
+        if files:
+            outgoing = "File path: " + ", ".join(files) + "\n\n" + text
+        note = ""
+        if images:
+            note += "  [screenshot]"
+        if files:
+            note += "  [" + ", ".join(Path(f).name for f in files) + "]"
+        self._append("user", text + note)
         self.busy = True
         self.send_btn.configure(state="disabled")
         self.stop_btn.configure(state="normal")
@@ -324,7 +339,7 @@ class BotUI:
 
         def worker() -> None:
             try:
-                reply = self.agent.ask(text, images=images, on_text=on_text)
+                reply = self.agent.ask(outgoing, images=images, on_text=on_text)
             except Exception as exc:  # noqa: BLE001
                 reply = f"[error] {exc}"
             finally:
@@ -347,6 +362,28 @@ class BotUI:
             self.icon.notify(message, title or self.name)
         except Exception:  # noqa: BLE001 - notification support varies by platform
             pass
+
+    def attach_file(self) -> None:
+        """Attach a file to the next message: images go to the vision model, the rest
+        are handed to the agent as a path it can read."""
+        try:
+            path = filedialog.askopenfilename(title="Sakha - file attach koro")
+        except Exception:  # noqa: BLE001
+            return
+        if not path:
+            return
+        suffix = Path(path).suffix.lower()
+        if suffix in ("(.png)", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"):
+            try:
+                from .llm import image_part
+
+                self.pending_images = [image_part(path)]
+                self.status.configure(text=f"chhobi attach: {Path(path).name}")
+                return
+            except Exception:  # noqa: BLE001
+                pass
+        self.pending_files.append(path)
+        self.status.configure(text=f"file attach: {Path(path).name}")
 
     def attach_screen(self) -> None:
         try:

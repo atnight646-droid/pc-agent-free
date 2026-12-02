@@ -631,6 +631,43 @@ def main() -> int:
     check("region ask fails cleanly without a display",
           "error" in region or "answer" in region, str(region)[:80])
 
+    # 31. smart organise (the model decides the folders)
+    from sakha.runtime import set_llm
+
+    class FakeFolderLLM:
+        def chat(self, messages, **kwargs):
+            return {"text": '{"map": {"s1.jpg": "Photos", "s2.pdf": "Finance"}}',
+                    "tool_calls": []}
+
+    smart_dir = tmp / "smart"
+    smart_dir.mkdir()
+    (smart_dir / "s1.jpg").write_bytes(b"x")
+    (smart_dir / "s2.pdf").write_bytes(b"y")
+    set_llm(FakeFolderLLM())
+    preview = files.organize_smart(str(smart_dir), dry_run=True)
+    check("organize_smart plans meaningful folders",
+          preview["folders"] == ["Finance", "Photos"], str(preview.get("folders")))
+    done = files.organize_smart(str(smart_dir), dry_run=False)
+    check("organize_smart moves the files",
+          (smart_dir / "Photos" / "s1.jpg").is_file() and done["moved"] == 2)
+    check("smart organise can be undone", jr.last_undoable()["tool"] == "organize_smart")
+
+    # 32. self check + disk report
+    from sakha.tools import diag
+
+    health = diag.self_check()
+    check("self_check counts tools", health["tools"] >= 100, str(health["tools"]))
+    check("self_check has an engines block", "engines" in health)
+    check("disk_report lists a drive", len(diag.disk_report()["drives"]) >= 1)
+
+    # 33. upgrader without touching the network
+    from sakha import upgrader
+
+    upgrader.check_update = lambda: {"newer": False, "current": "9.2.0", "latest": "9.2.0"}
+    check("upgrade says up to date", upgrader.upgrade()["up_to_date"] is True)
+    upgrader.check_update = lambda: {"error": "offline"}
+    check("upgrade handles no network", "error" in upgrader.upgrade())
+
     print()
     if failures:
         print(f"{len(failures)} FAILED: {', '.join(failures)}")

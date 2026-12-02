@@ -361,3 +361,112 @@ def list_dir(path: str, limit: int = 100) -> dict[str, Any]:
             size = "?"
         entries.append({"name": item.name, "type": "file" if item.is_file() else "dir", "size": size})
     return {"path": str(root), "count": len(entries), "entries": entries}
+
+
+# ------------------------------------------------------------ smart organise
+def _parse_mapping(text: str) -> dict[str, str]:
+    """Pull {"map": {file: folder}} out of whatever the model replied."""
+    import json
+    import re
+
+    raw = (text or "").strip()
+    start, end = raw.find("{"), raw.rfind("}")
+    if start >= 0 and end > start:
+        raw = raw[start : end + 1]
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return {}
+    mapping = data.get("map") if isinstance(data, dict) else None
+    if not isinstance(mapping, dict):
+        return {}
+
+    clean: dict[str, str] = {}
+    for name, folder in mapping.items():
+        folder_name = re.sub(r'[<>:"/\\|?*]', "", str(folder)).strip().strip(".")[:30]
+        if not folder_name or folder_name in (".", ".."):
+            continue
+        clean[str(name)] = folder_name
+    return clean
+
+
+@tool(
+    "organize_smart",
+    "Sort a folder the clever way: the model reads the file names and groups them into "
+    "meaningful folders (Finance, Study, Photos, Client-A...) instead of plain extensions. "
+    "Always dry_run=true first.",
+    OBJ(
+        {
+            "path": S("Folder to tidy"),
+            "dry_run": B("true = only show the plan (default true)"),
+            "max_files": I("How many files to look at (default 40)"),
+        },
+        required=["path"],
+    ),
+)
+def organize_smart(path: str, dry_run: bool = True, max_files: int = 40) -> dict[str, Any]:
+    import json
+
+    root = _p(path)
+    if not root.is_dir():
+        raise NotADirectoryError(f"folder na: {root}")
+
+    files = [f for f in root.iterdir() if f.is_file()][: max(1, min(max_files, 200))]
+    if not files:
+        return {"folder": str(root), "files": 0, "note": "kono file nei"}
+
+    from ..runtime import llm
+
+    names = [f.name for f in files]
+    try:
+        reply = llm().chat(
+            [{"role": "user", "text": json.dumps(names, ensure_ascii=False)}],
+            system=(
+                "You group files into folders by meaning. Reply ONLY with JSON of the shape "
+                '{"map": {"<exact file name>": "<short folder name>"}}. '
+                "3-6 folders maximum, folder names 1-2 words, no slashes."
+            ),
+            temperature=0.2,
+        )
+    except Exception as exc:  # noqa: BLE001
+        return {"error": f"model fail: {exc}"}
+
+    mapping = _parse_mapping(reply.get("text") or "")
+    if not mapping:
+        return {"error": "plan bujhlam na", "raw": (reply.get("text") or "")[:300]}
+
+    planned = {f.name: mapping.get(f.name) for f in files if mapping.get(f.name)}
+    folders = sorted({v for v in planned.values() if v})
+    moves: list[dict[str, str]] = []
+    if not dry_run:
+        for f in files:
+            folder = planned.get(f.name)
+            if not folder:
+                continue
+            dest_dir = root / folder
+            dest_dir.mkdir(exist_ok=True)
+            try:
+                target = _unique(dest_dir / f.name)
+                shutil.move(str(f), str(target))
+                moves.append({"op": "move", "src": str(f), "dst": str(target)})
+            except (OSError, shutil.Error):
+                pass
+        if moves:
+            try:
+                from .. import journal
+
+                journal.record("organize_smart",
+                               f"{len(moves)} file ke {len(folders)} folder e sajao holo",
+                               moves)
+            except Exception:  # noqa: BLE001
+                pass
+
+    return {
+        "folder": str(root),
+        "files": len(files),
+        "folders": folders,
+        "moved": len(moves),
+        "dry_run": dry_run,
+        "plan": [{"file": name, "to": folder} for name, folder in list(planned.items())[:40]],
+        "skipped": [f.name for f in files if not planned.get(f.name)],
+    }

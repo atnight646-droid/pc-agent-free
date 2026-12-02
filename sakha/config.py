@@ -53,6 +53,7 @@ DEFAULTS: dict[str, Any] = {
     "hotkey_enabled": True,
     "scheduler_enabled": True,
     "watcher_enabled": True,
+    "check_updates": True,
     "persona": "",
     "plugins_dir": "",
     "theme": {},

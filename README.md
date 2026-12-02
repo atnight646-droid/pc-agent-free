@@ -57,9 +57,11 @@ the code it writes for you.
 | **Deep work** | `deep_task` plans a big job in 3-6 steps, runs them, then verifies the result and fixes what is missing |
 | **From your phone** | optional Telegram bridge: message the bot, the PC answers; `telegram_send` pushes a note back to your phone |
 | **Usage meter** | model calls, tool calls, tokens and which engine answered (`sakha --usage`) |
+| **Smart sort** | `organize_smart` groups files by meaning (Finance, Study, Photos), not just by extension — and it is undoable |
+| **Self check** | `self_check` / `disk_report`: engines, index, tasks, schedules, disk, crash log in one answer |
 | **Automation** | scheduled jobs (`schedule_add`), a global hotkey, reminders, and a folder-cleanup habit you never have to remember |
 
-101 tools ship in the box, and you can add more without touching the source.
+104 tools ship in the box, and you can add more without touching the source.
 
 ### Built to be friendly
 
@@ -244,6 +246,7 @@ sakha --ask "downloads organise koro"   # one question, terminal only
 sakha --provider ollama                 # switch engine instantly
 sakha --update                          # is there a newer version?
 sakha --usage                           # model calls, tokens, per engine
+sakha --upgrade                         # download (and run) the latest installer
 sakha --logs                            # last lines of the crash log
 sakha --set bot_name Nova               # change a config value
 sakha --config                          # print the config file path

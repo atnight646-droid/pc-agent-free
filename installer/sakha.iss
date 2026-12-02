@@ -4,7 +4,7 @@
 ; and registers a proper uninstaller in Apps & features.
 
 #define AppName "Sakha"
-#define AppVersion "9.1.0"
+#define AppVersion "9.2.0"
 #define AppPublisher "At Night"
 #define AppURL "https://github.com/atnight646-droid/pc-agent-free"
 #define AppExe "Sakha.exe"

@@ -69,6 +69,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="switch engine instantly and save it")
     parser.add_argument("--update", action="store_true", help="check GitHub for a newer version")
     parser.add_argument("--usage", action="store_true", help="show the usage meter and exit")
+    parser.add_argument("--upgrade", action="store_true",
+                        help="download the latest installer (and run it on Windows)")
     parser.add_argument("--logs", action="store_true", help="show the last lines of the crash log")
     parser.add_argument("--no-stream", action="store_true", help="print the answer only when it is done")
     parser.add_argument("--check", action="store_true", help="check the setup and exit")
@@ -111,6 +113,14 @@ def main(argv: list[str] | None = None) -> int:
         from sakha import usage
 
         print(usage.report())
+        return 0
+
+    if args.upgrade:
+        from sakha.upgrader import upgrade
+
+        result = upgrade(auto_install=True)
+        for key, value in result.items():
+            print(f"{key}: {value}")
         return 0
 
     if args.logs:
@@ -186,6 +196,20 @@ def main(argv: list[str] | None = None) -> int:
         set_ask(agent.ask)
     except Exception:  # noqa: BLE001
         pass
+
+    # ---- is there a newer version? (once, in the background) ----
+    if cfg.get("check_updates", True):
+        def _update_notice() -> None:
+            try:
+                from sakha.upgrader import notice
+
+                text = notice()
+                if text:
+                    ui.events.put(("bot", text))
+            except Exception:  # noqa: BLE001
+                pass
+
+        threading.Thread(target=_update_notice, daemon=True).start()
 
     # ---- scheduled jobs ----
     scheduler = None

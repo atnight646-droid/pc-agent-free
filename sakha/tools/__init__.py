@@ -31,6 +31,7 @@ from . import planner  # noqa: E402,F401
 from . import history  # noqa: E402,F401
 from . import knowledge  # noqa: E402,F401
 from . import bridge  # noqa: E402,F401
+from . import diag  # noqa: E402,F401
 from . import schedule  # noqa: E402,F401
 
 __all__ = ["REGISTRY", "declarations", "names", "tool", "S", "I", "N", "B", "ARR", "OBJ", "Tool"]

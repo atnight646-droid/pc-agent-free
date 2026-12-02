@@ -1,5 +1,30 @@
 # Changelog
 
+## 9.2.0 - smarter sorting, health check, self upgrade
+
+### Smart organise
+- `organize_smart` asks the model to read the file names and group them into meaningful
+  folders (Finance, Study, Photos, Client-A...) instead of plain extensions.
+- Dry run first, and every move is written to the undo journal, so `undo_last` works.
+
+### Health check
+- `self_check` reports engines, index size, tasks, schedules, watchers, recipes, disk
+  space, crash log and tool count in one go.
+- `disk_report` lists free space per drive.
+
+### Self upgrade
+- `sakha --upgrade` checks GitHub, downloads the new `SakhaSetup.exe` into the app
+  folder and (on Windows) starts it with `/SILENT`. Nothing installs without that command.
+- On startup Sakha quietly checks once and says a newer version exists; turn it off with
+  `check_updates: false`.
+
+### Chat attachments
+- New **File** button: pick any file and it is attached to the next message. Images go to
+  the vision model, everything else is handed over as a path the agent can read.
+
+### Also
+- 3 new tools (104 total).
+
 ## 9.1.0 - phone bridge, usage meter, region OCR
 
 ### Talk to Sakha from your phone

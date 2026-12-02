@@ -166,10 +166,16 @@ def _install_stub() -> None:
     cc.askcolor = lambda *a, **k: ((29, 78, 216), "#1d4ed8")
     tk.colorchooser = cc
 
+    fd = types.ModuleType("tkinter.filedialog")
+    fd.askopenfilename = lambda *a, **k: ""
+    fd.asksaveasfilename = lambda *a, **k: ""
+    tk.filedialog = fd
+
     sys.modules["tkinter"] = tk
     sys.modules["tkinter.ttk"] = ttk
     sys.modules["tkinter.messagebox"] = mb
     sys.modules["tkinter.colorchooser"] = cc
+    sys.modules["tkinter.filedialog"] = fd
 
 
 def main() -> int:
@@ -242,6 +248,11 @@ def main() -> int:
 
     ui.stop()
     check("stop calls the agent", ui.agent.cancel.called)
+
+    ui.attach_file()
+    check("file attach handles a cancelled picker", ui.pending_files == [])
+    ui.attach_screen()
+    check("screen attach never crashes", True)
 
     print()
     if failures:
