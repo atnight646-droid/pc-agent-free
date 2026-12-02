@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..runtime import memory
-from .registry import I, OBJ, S, tool
+from .registry import B, I, OBJ, S, tool
 
 
 @tool(
@@ -77,3 +77,51 @@ def usage_report() -> dict[str, Any]:
     data = usage.snapshot()
     data["text"] = usage.report()
     return data
+
+
+@tool(
+    "export_chat",
+    "Save this conversation to a markdown file (and a PDF too if you want one).",
+    OBJ(
+        {
+            "path": S("Where to save (optional)"),
+            "as_pdf": B("also make a PDF of the same text (default false)"),
+        }
+    ),
+)
+def export_chat(path: str = "", as_pdf: bool = False) -> dict[str, Any]:
+    import os
+    import time
+    from pathlib import Path
+
+    from ..runtime import cfg
+
+    messages = memory().recent_messages(300)
+    if not messages:
+        return {"error": "kono chat nei"}
+
+    lines = ["# Sakha chat export", f"_saved {time.strftime('%Y-%m-%d %H:%M')}_", ""]
+    for message in messages:
+        who = "You" if message["role"] == "user" else "Sakha"
+        lines.append(f"**{who}:** {message['content']}")
+        lines.append("")
+    body = "\n".join(lines)
+
+    if path.strip():
+        out = Path(os.path.expandvars(os.path.expanduser(path.strip())))
+        if out.suffix.lower() not in (".md", ".txt"):
+            out = out.with_suffix(".md")
+    else:
+        folder = Path(cfg().get("workspace_dir") or Path.home()) / "exports"
+        out = folder / f"chat-{time.strftime('%Y%m%d-%H%M%S')}.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(body, encoding="utf-8")
+
+    result: dict[str, Any] = {"saved": str(out), "messages": len(messages),
+                              "chars": len(body)}
+    if as_pdf:
+        from .pdfout import make_pdf
+
+        pdf = make_pdf(body, str(out.with_suffix(".pdf")), "Sakha chat")
+        result["pdf"] = pdf.get("saved") or pdf.get("error")
+    return result

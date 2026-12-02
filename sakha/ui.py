@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import queue
+import random
 import subprocess
 import sys
 import threading
@@ -102,14 +103,17 @@ class BotUI:
 
         canvas = tk.Canvas(self.bot, width=BOT_SIZE, height=BOT_SIZE, bg=t["bot_bg"], highlightthickness=0)
         canvas.pack()
-        canvas.create_oval(4, 4, BOT_SIZE - 4, BOT_SIZE - 4, fill=t["accent"], outline=t["accent_light"], width=2)
-        if t.get("emoji"):
-            canvas.create_text(BOT_SIZE / 2, BOT_SIZE / 2 - 4, text=t["emoji"], font=("Segoe UI Emoji", 30))
-        else:
-            canvas.create_oval(28, 28, 40, 40, fill="white", outline="")
-            canvas.create_oval(52, 28, 64, 40, fill="white", outline="")
-            canvas.create_arc(28, 40, 64, 66, start=200, extent=140, style="arc", outline="white", width=3)
         self._bot_canvas = canvas
+        self._eye_ids: list[int] = []
+        self._eye_boxes: list[tuple[float, float, float, float]] = []
+
+        if t.get("emoji"):
+            canvas.create_oval(4, 4, BOT_SIZE - 4, BOT_SIZE - 4, fill=t["accent"],
+                               outline=t["accent_light"], width=2)
+            canvas.create_text(BOT_SIZE / 2, BOT_SIZE / 2 - 4, text=t["emoji"],
+                               font=("Segoe UI Emoji", 30))
+        else:
+            self._draw_robot_head()
 
         for widget in (self.bot, canvas):
             widget.bind("<ButtonPress-1>", self._drag_start)
@@ -120,6 +124,61 @@ class BotUI:
         self.bot_tip = tk.Label(self.bot, text=self.name, bg=t["bot_bg"], fg=t["accent_light"],
                                 font=("Segoe UI", 7))
         self.bot_tip.place(relx=0.5, rely=0.93, anchor="s")
+
+    def _round_rect(self, x0: float, y0: float, x1: float, y1: float, r: float, **kwargs):
+        """tkinter has no rounded rectangle; a smoothed polygon looks like one."""
+        pts = [
+            x0 + r, y0, x1 - r, y0, x1, y0, x1, y0 + r,
+            x1, y1 - r, x1, y1, x1 - r, y1, x0 + r, y1,
+            x0, y1, x0, y1 - r, x0, y0 + r, x0, y0,
+        ]
+        return self._bot_canvas.create_polygon(pts, smooth=True, **kwargs)
+
+    def _draw_robot_head(self) -> None:
+        """The same robot head as the icon: rounded head, antenna, ears, two eyes."""
+        c = self._bot_canvas
+        t = self.theme
+        s = BOT_SIZE
+
+        c.create_oval(4, 4, s - 4, s - 4, fill=t["bot_bg"], outline=t["accent_light"], width=2)
+        # antenna
+        c.create_line(s / 2, 16, s / 2, 26, fill="white", width=2)
+        c.create_oval(s / 2 - 4, 9, s / 2 + 4, 17, fill="white", outline="")
+        # ears
+        c.create_oval(9, 40, 18, 62, fill="white", outline="")
+        c.create_oval(s - 18, 40, s - 9, 62, fill="white", outline="")
+        # head
+        self._round_rect(15, 24, s - 15, s - 14, 16, fill=t["accent"], outline="white", width=3)
+        # eyes (kept so they can blink)
+        for cx in (s / 2 - 13, s / 2 + 13):
+            box = (cx - 5.5, 44.0, cx + 5.5, 62.0)
+            eye = self._round_rect(box[0], box[1], box[2], box[3], 5, fill="#eef5ff", outline="")
+            self._eye_ids.append(eye)
+            self._eye_boxes.append(box)
+
+        self.root.after(2200, self._blink)
+
+    def _blink(self) -> None:
+        """Close the eyes for a moment, then open them again."""
+        try:
+            for eye in self._eye_ids:
+                x0, y0, x1, y1 = self._bot_canvas.coords(eye)
+                mid = (y0 + y1) / 2
+                self._bot_canvas.coords(eye, x0, mid - 2, x1, mid + 2)
+            self.root.after(130, self._open_eyes)
+        except Exception:  # noqa: BLE001 - the bot is decoration, never fatal
+            pass
+
+    def _open_eyes(self) -> None:
+        try:
+            for eye, box in zip(self._eye_ids, self._eye_boxes):
+                self._bot_canvas.coords(eye, *box)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            self.root.after(random.randint(2600, 6500), self._blink)
+        except Exception:  # noqa: BLE001
+            pass
 
     def _drag_start(self, event) -> None:
         self._drag = {"x": event.x_root - self.bot.winfo_x(), "y": event.y_root - self.bot.winfo_y(), "moved": False}

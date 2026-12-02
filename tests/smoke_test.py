@@ -668,6 +668,12 @@ def main() -> int:
     upgrader.check_update = lambda: {"error": "offline"}
     check("upgrade handles no network", "error" in upgrader.upgrade())
 
+    # 34. export the conversation
+    export_path = tmp / "chat-export.md"
+    exported = memtools.export_chat(str(export_path))
+    check("export_chat writes a file",
+          Path(exported["saved"]).is_file() and exported["messages"] > 0)
+
     print()
     if failures:
         print(f"{len(failures)} FAILED: {', '.join(failures)}")

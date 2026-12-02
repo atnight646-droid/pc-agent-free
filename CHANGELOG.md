@@ -1,5 +1,24 @@
 # Changelog
 
+## 10.0.0 - a bot with eyelids, and a page you can share
+
+### The 3D bot
+- The website now shows a real **3D robot head** (three.js): rounded head, antenna with a
+  ball, side ears, and **eyelids that blink** - sometimes twice - and eyes that wink when
+  you click it. The head turns towards your pointer and floats gently.
+- If the CDN is unreachable, a matching 2D icon stays visible, so the page never looks
+  broken.
+- The **desktop bot** got the same face: rounded head, antenna, ears, and eyes that blink
+  every few seconds (tkinter canvas, no dependency).
+
+### The website footer
+- Stable code links at the bottom: **GitHub repo**, **source folder**, **docs** and a
+  direct **Download ZIP**. These do not depend on a release, so they keep working.
+
+### Also
+- `export_chat` - save the conversation as markdown (and optionally a PDF).
+- 1 new tool (105 total).
+
 ## 9.2.0 - smarter sorting, health check, self upgrade
 
 ### Smart organise

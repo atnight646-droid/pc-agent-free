@@ -61,7 +61,7 @@ the code it writes for you.
 | **Self check** | `self_check` / `disk_report`: engines, index, tasks, schedules, disk, crash log in one answer |
 | **Automation** | scheduled jobs (`schedule_add`), a global hotkey, reminders, and a folder-cleanup habit you never have to remember |
 
-104 tools ship in the box, and you can add more without touching the source.
+105 tools ship in the box, and you can add more without touching the source.
 
 ### Built to be friendly
 
@@ -86,6 +86,8 @@ the code it writes for you.
   heavy libraries (browser, PDF, desktop) load only when a tool needs them.
 - **Works while you are away:** `Ctrl+Alt+Space` opens the chat from anywhere in Windows,
   and scheduled jobs ("every morning 09:00 clean Downloads") run on their own.
+- **A face you will like:** the website shows a 3D robot head with blinking eyelids, and
+  the desktop bot has the same face with eyes that blink every few seconds.
 - **Answers from your own files:** index a folder once, then ask questions about those
   documents — offline, with the file path as the source.
 - **Nothing dies silently:** uncaught errors go to `crash.log` (`sakha --logs`), and
@@ -274,6 +276,8 @@ python web/test_api.py       # 27 checks
   6 posts per IP per 10 minutes.
 - Deploy: Render reads `render.yaml` (`New → Blueprint`). Full guide in
   [docs/WEBSITE.md](docs/WEBSITE.md).
+- The footer carries **stable** links: GitHub repo, source folder, docs and a direct
+  **Download ZIP** — none of them depend on a release.
 
 ---
 

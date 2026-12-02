@@ -8,19 +8,59 @@
 <link rel="stylesheet" href="/static/style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='30' fill='%231d4ed8'/><circle cx='24' cy='26' r='5' fill='white'/><circle cx='40' cy='26' r='5' fill='white'/><path d='M22 38 q10 10 20 0' stroke='white' stroke-width='4' fill='none' stroke-linecap='round'/></svg>">
 <style>
-  .center { max-width: 720px; margin: 0 auto; padding: 80px 24px 40px; text-align: center; }
-  .center .bot { margin-bottom: 26px; }
-  .center h1 { font-size: 52px; margin: 0 0 10px; letter-spacing: -.02em; }
-  .center h1 small { display: block; font-size: 20px; color: var(--muted); font-weight: 400; margin-top: 6px; }
-  .center .lead { margin: 0 auto 30px; max-width: 540px; }
+  .center { max-width: 760px; margin: 0 auto; padding: 46px 24px 30px; text-align: center; }
+  .center h1 { font-size: 50px; margin: 6px 0 10px; letter-spacing: -.02em; }
+  .center h1 small { display: block; font-size: 19px; color: var(--muted); font-weight: 400; margin-top: 6px; }
+  .center .lead { margin: 0 auto 26px; max-width: 540px; }
   .center .cta { justify-content: center; }
   .center .cmd { margin: 18px auto 0; }
   .center .tiny { margin-top: 14px; }
-  .steps { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }
+
+  /* 3D bot */
+  .bot3d { position: relative; width: 320px; height: 320px; margin: 0 auto 4px; }
+  .bot3d canvas { width: 100% !important; height: 100% !important; display: block; cursor: pointer; }
+  .bot2d {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  }
+  .bot2d .head {
+    width: 132px; height: 112px; border-radius: 34px; background: #1a6bff;
+    border: 7px solid #fff; position: relative;
+    box-shadow: 0 18px 50px -18px rgba(26, 107, 255, .85);
+  }
+  .bot2d .head::before {
+    content: ""; position: absolute; left: 50%; top: -26px; transform: translateX(-50%);
+    width: 6px; height: 20px; background: #fff;
+  }
+  .bot2d .head::after {
+    content: ""; position: absolute; left: 50%; top: -36px; transform: translateX(-50%);
+    width: 15px; height: 15px; border-radius: 50%; background: #fff;
+  }
+  .bot2d .eye {
+    position: absolute; top: 40px; width: 15px; height: 26px; border-radius: 8px;
+    background: #eef5ff;
+  }
+  .bot2d .eye.l { left: 34px; }
+  .bot2d .eye.r { right: 34px; }
+  .bot2d .ear {
+    position: absolute; top: 30px; width: 12px; height: 42px; border-radius: 6px; background: #fff;
+  }
+  .bot2d .ear.l { left: -17px; }
+  .bot2d .ear.r { right: -17px; }
+
+  .steps { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
   .step { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 13px; color: var(--muted); }
   .step b { color: var(--text); display: block; font-size: 12px; margin-bottom: 2px; }
-  details { margin-top: 26px; text-align: left; max-width: 560px; margin-left: auto; margin-right: auto; }
+  details { margin-top: 24px; text-align: left; max-width: 560px; margin-left: auto; margin-right: auto; }
   summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+
+  /* code links */
+  .code-links { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 14px 0 6px; }
+  .code-links a {
+    border: 1px solid var(--line); border-radius: 9px; padding: 7px 13px;
+    font-size: 13px; color: var(--text); background: var(--panel);
+  }
+  .code-links a:hover { border-color: var(--accent2); text-decoration: none; }
+  .code-note { color: var(--muted); font-size: 12px; }
 </style>
 </head>
 <body>
@@ -28,13 +68,20 @@
 <nav class="nav">
   <a class="brand" href="/"><span class="dot"></span> Sakha <small>সখা</small></a>
   <div class="links">
-    <a class="ghost" id="repo-link" href="https://github.com/atnight646-droid/pc-agent-free" target="_blank" rel="noopener">GitHub</a>
+    <a href="#code">Code</a>
+    <a class="ghost" href="https://github.com/atnight646-droid/pc-agent-free" target="_blank" rel="noopener">GitHub</a>
   </div>
 </nav>
 
 <main class="center">
-  <div class="bot" aria-hidden="true">
-    <div class="eye"></div><div class="eye"></div><div class="smile"></div>
+
+  <div class="bot3d" id="bot3d">
+    <div class="bot2d" aria-hidden="true">
+      <div class="head">
+        <span class="ear l"></span><span class="ear r"></span>
+        <span class="eye l"></span><span class="eye r"></span>
+      </div>
+    </div>
   </div>
 
   <h1>Sakha <small>সখা — your PC companion</small></h1>
@@ -60,15 +107,25 @@
       <code id="cmd-text">powershell -c "irm https://SAKHA-SITE/install.ps1 | iex"</code>
       <button class="copy" id="copy-btn" title="Copy">copy</button>
     </div>
-    <p class="tiny">Or download the <a href="/download">source ZIP</a> and run <code>setup.bat</code>.</p>
+    <p class="tiny">Or grab the <a href="https://github.com/atnight646-droid/pc-agent-free/archive/refs/heads/main.zip">source ZIP</a> and run <code>setup.bat</code>.</p>
   </details>
 </main>
 
-<footer class="footer">
+<footer class="footer" id="code">
   <p><b>Sakha</b> · MIT licence · free for everyone.</p>
+
+  <div class="code-links">
+    <a href="https://github.com/atnight646-droid/pc-agent-free" target="_blank" rel="noopener">GitHub repo</a>
+    <a href="https://github.com/atnight646-droid/pc-agent-free/tree/main/sakha" target="_blank" rel="noopener">Source code</a>
+    <a href="https://github.com/atnight646-droid/pc-agent-free/tree/main/docs" target="_blank" rel="noopener">Docs</a>
+    <a href="https://github.com/atnight646-droid/pc-agent-free/archive/refs/heads/main.zip">Download ZIP</a>
+  </div>
+  <p class="code-note">Ei link gulo shob somoy cholbe — release er opor depend kore na.</p>
+
   <p class="muted">Runs on your own PC. Any API key works — or none at all with a local model.</p>
 </footer>
 
+<script type="module" src="/static/bot3d.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>
