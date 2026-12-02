@@ -18,8 +18,12 @@ DEFAULTS: dict[str, Any] = {
     "llm_provider": "auto",  # auto | ollama | gemini
     "gemini_api_key": "",
     "gemini_model": "gemini-2.5-flash",
+    "gemini_fast_model": "gemini-2.5-flash-lite",
+    "fast_mode": True,
+    "fast_max_chars": 400,
+    "light_mode": False,
     "ollama_url": "http://localhost:11434",
-    "ollama_model": "qwen2.5:7b",
+    "ollama_model": "llama3.2:3b",
     "github_token": "",
     "github_owner": "",
     "google_drive_credentials": "",
@@ -32,7 +36,7 @@ DEFAULTS: dict[str, Any] = {
     "desktop_confirm": False,
     "pdf_font": "",
     "tray": True,
-    "max_tool_steps": 12,
+    "max_tool_steps": 20,
     "bot_pos": "",
     # --- make it yours ---
     "bot_name": "Sakha",

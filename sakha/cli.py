@@ -42,6 +42,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="set a config value, e.g. --set gemini_api_key AIza...")
     parser.add_argument("--tools", action="store_true", help="list every registered tool and exit")
     parser.add_argument("--ask", metavar="TEXT", help="ask one question in the terminal, no window")
+    parser.add_argument("--provider", choices=["auto", "ollama", "gemini"],
+                        help="switch engine instantly and save it")
+    parser.add_argument("--no-stream", action="store_true", help="print the answer only when it is done")
     parser.add_argument("--check", action="store_true", help="check the setup and exit")
     args = parser.parse_args(argv)
 
@@ -67,6 +70,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\n{len(REGISTRY)} tools")
         return 0
 
+    if args.provider:
+        cfg["llm_provider"] = args.provider
+        save_config(cfg)
+        print(f"engine = {args.provider}")
+
     if args.check:
         return _check(cfg)
 
@@ -75,8 +83,17 @@ def main(argv: list[str] | None = None) -> int:
         from sakha.agent import Agent
 
         agent = Agent(cfg, mem, notify=lambda m: print(f"  [{m}]"), confirm=_terminal_confirm, llm=llm)
+
+        def on_text(chunk: str) -> None:
+            sys.stdout.write(chunk)
+            sys.stdout.flush()
+
         try:
-            print(agent.ask(args.ask))
+            answer = agent.ask(args.ask, on_text=None if args.no_stream else on_text)
+            if args.no_stream:
+                print(answer)
+            else:
+                print()
         except Exception as exc:  # noqa: BLE001
             print(f"error: {exc}")
             return 1
@@ -150,6 +167,16 @@ def _check(cfg: dict[str, Any]) -> int:
 
     print(f"  gemini key  : {'set' if cfg.get('gemini_api_key') else 'not set (optional if Ollama works)'}")
     print(f"  provider    : {cfg.get('llm_provider') or 'auto'}")
+    print(f"  fast mode   : {'on' if cfg.get('fast_mode', True) else 'off'} (lite model under {cfg.get('fast_max_chars')} chars)")
+    try:
+        from sakha.memory import Memory
+
+        probe_mem = Memory()
+        print(f"  memory      : {probe_mem.count_messages()} messages, "
+              f"{'summary ok' if probe_mem.latest_summary() else 'no summary yet'}")
+        probe_mem.close()
+    except Exception as exc:  # noqa: BLE001
+        print(f"  memory      : FAIL {exc}")
 
     try:
         from sakha.llm import LLM

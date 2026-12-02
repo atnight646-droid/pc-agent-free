@@ -65,6 +65,8 @@ class BotUI:
         self.events: "queue.Queue[tuple]" = queue.Queue()
         self.busy = False
         self.pending_images: list[dict[str, str]] = []
+        self._streaming = False
+        self._streamed = ""
         self._drag = {"x": 0, "y": 0, "moved": False}
         self.icon = None
 
@@ -168,6 +170,11 @@ class BotUI:
             tk.Button(header, text=label, command=command, bg=t["input"], fg=t["text"], relief="flat",
                       padx=8, pady=2, cursor="hand2").pack(side="right", padx=(6, 0))
 
+        self.engine_btn = tk.Button(header, text=str(self.cfg.get("llm_provider") or "auto"),
+                                    command=self.cycle_engine, bg=t["panel"], fg=t["accent_light"],
+                                    relief="flat", padx=8, pady=2, cursor="hand2")
+        self.engine_btn.pack(side="right", padx=(6, 0))
+
         body = tk.Frame(self.chat, bg=t["bg"])
         body.pack(fill="both", expand=True, padx=10)
         self.transcript = tk.Text(body, wrap="word", bg=t["panel"], fg=t["text"], insertbackground=t["text"],
@@ -239,6 +246,39 @@ class BotUI:
             self.chips.pack(fill="x", padx=10, before=self.status)
 
     # ------------------------------------------------------------- helpers
+    def cycle_engine(self) -> None:
+        """Switch engine instantly: auto -> ollama -> gemini -> auto."""
+        order = ["auto", "ollama", "gemini"]
+        current = (self.cfg.get("llm_provider") or "auto").lower()
+        nxt = order[(order.index(current) + 1) % len(order)] if current in order else "auto"
+        self.cfg["llm_provider"] = nxt
+        try:
+            save_config(self.cfg)
+        except OSError:
+            pass
+        if self.agent is not None:
+            try:
+                self.agent.reload_llm()
+            except Exception:  # noqa: BLE001
+                pass
+        try:
+            self.engine_btn.configure(text=nxt)
+        except Exception:  # noqa: BLE001
+            pass
+        self.status.configure(text=f"engine: {nxt}")
+
+    def _append_chunk(self, text: str) -> None:
+        """Streamed text from the model, appended as it arrives."""
+        self.transcript.configure(state="normal")
+        if not self._streaming:
+            self.transcript.insert("end", f"{self.name}: ", "bot")
+            self._streaming = True
+            self._streamed = ""
+        self.transcript.insert("end", text, "bot")
+        self._streamed += text
+        self.transcript.configure(state="disabled")
+        self.transcript.see("end")
+
     def _append(self, tag: str, text: str) -> None:
         self.transcript.configure(state="normal")
         if tag == "tool":
@@ -279,9 +319,12 @@ class BotUI:
         self.stop_btn.configure(state="normal")
         self.status.configure(text=self.t("thinking"))
 
+        def on_text(chunk: str) -> None:
+            self.events.put(("chunk", chunk))
+
         def worker() -> None:
             try:
-                reply = self.agent.ask(text, images=images)
+                reply = self.agent.ask(text, images=images, on_text=on_text)
             except Exception as exc:  # noqa: BLE001
                 reply = f"[error] {exc}"
             finally:
@@ -318,7 +361,19 @@ class BotUI:
                 ev = self.events.get_nowait()
                 kind = ev[0]
                 if kind == "bot":
-                    self._append("bot", ev[1])
+                    if self._streaming:
+                        self.transcript.configure(state="normal")
+                        self.transcript.insert("end", "\n", "bot")
+                        self.transcript.configure(state="disabled")
+                        self.transcript.see("end")
+                        if ev[1].strip() and ev[1].strip() != self._streamed.strip() and not self._streamed.strip():
+                            self._append("bot", ev[1])
+                        self._streaming = False
+                        self._streamed = ""
+                    else:
+                        self._append("bot", ev[1])
+                elif kind == "chunk":
+                    self._append_chunk(ev[1])
                 elif kind == "tool":
                     self._append("tool", ev[1])
                 elif kind == "status":

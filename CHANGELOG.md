@@ -1,5 +1,40 @@
 # Changelog
 
+## 5.0.0 — speed, memory, big jobs
+
+### Speed
+- **Streaming answers** in the window and in `sakha --ask` — text appears as it is
+  written instead of one lump at the end.
+- One **pooled HTTP session** per engine: no TLS handshake on every call.
+- **Fast model routing**: a short question (under `fast_max_chars`) goes to
+  `gemini-2.5-flash-lite`; a long or image question goes to the full model.
+- **Parallel tools**: independent tool calls run together in a thread pool;
+  browser/desktop/Drive tools stay sequential because they hold state.
+- Prompt is built from a **rolling summary + last 24 turns** instead of the whole
+  history, so answers get faster the longer you use it.
+
+### Reliability
+- **Circuit breaker** per engine: three failures skip it for 60s, so the next answer
+  does not wait for the same timeout again.
+- Retries with **backoff + jitter**; network errors, 404 (model missing), 429 and 5xx
+  are told apart and reported in plain words.
+- **Instant engine switch**: header button cycles auto → ollama → gemini, or
+  `sakha --provider ollama`. No restart.
+
+### Memory and long jobs
+- **Rolling summary**: every ~40 messages the older turns are compressed and stored,
+  old rows pruned. Long memory, small prompt.
+- `memory_search` — keyword search over the whole conversation history.
+- `memory_summary` — read the long term summary.
+- **Task list**: `task_add`, `task_list`, `task_update` (SQLite, survives restart);
+  open tasks and remembered facts are injected into the system prompt.
+- `max_tool_steps` default raised 12 → 20 for long jobs.
+
+### Lighter
+- Default local model is now `llama3.2:3b` (~2 GB, CPU friendly, no GPU needed).
+- Heavy libraries stay lazy: nothing imports playwright/pymupdf/pyautogui at startup.
+- 5 new tools (77 total).
+
 ## 4.0.0 — it can see, read and act
 
 ### Added

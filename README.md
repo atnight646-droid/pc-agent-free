@@ -44,9 +44,10 @@ the code it writes for you.
 | **See the screen** | `screenshot_screen`, `look_at_image`, `screen_and_ask` — "ei window e ki ache", "ei error ta ki bolche" |
 | **Drive the desktop** | `desktop_action` moves, clicks, types, hotkeys and drags inside real apps (MySQL Workbench, Excel, Settings); `focus_window` brings a window to the front |
 | **Local engine** | Ollama (llama, qwen, gemma, mistral...) with tool calling — no key, no quota, offline |
-| **Memory** | SQLite database on your PC: chat history, long-term notes, action log |
+| **Memory** | SQLite on your PC: chat history, rolling summary, notes, action log, and `memory_search` for old conversations |
+| **Big jobs** | `task_add` / `task_list` / `task_update` — a to-do list the agent works through, kept across restarts |
 
-72 tools ship in the box, and you can add more without touching the source.
+77 tools ship in the box, and you can add more without touching the source.
 
 ### Built to be friendly
 
@@ -57,8 +58,18 @@ the code it writes for you.
 - **Example chips** — eight ready prompts, one tap to try.
 - **Activity window** — exactly what the bot did, with arguments and results.
 - **English or Bengali** window labels, four colour presets, your own bot name.
-- **Never stuck:** rate limits are retried with backoff, the call falls back through
-  other Gemini models, and if Gemini is down the local Ollama model answers instead.
+- **Fast by design:** answers stream in as they are written, one pooled connection per
+  engine, a short question goes to the lite model, independent tools run in parallel.
+- **Fast engine switch:** one click in the header (or `sakha --provider ollama`) swaps
+  between local and cloud instantly — no restart.
+- **Never stuck:** retries with backoff + jitter, a circuit breaker skips an engine that
+  keeps failing for 60s, and the other engine answers instead.
+- **Long memory:** old turns are folded into a rolling summary, so it remembers weeks of
+  conversation without a huge prompt. `memory_search` digs through the whole history.
+- **Big jobs:** `task_add` / `task_list` / `task_update` keep a multi-step job on track
+  even across a restart. Up to 20 tool steps per question.
+- **Light:** no GPU needed, works on any CPU; a 3B local model runs on 8 GB RAM, and the
+  heavy libraries (browser, PDF, desktop) load only when a tool needs them.
 - **Sees your screen:** one button attaches a screenshot to your question.
 - **Works on any PC:** CPU or GPU, Ollama or cloud — nothing assumes NVIDIA.
 
@@ -70,8 +81,8 @@ the code it writes for you.
 
 ```bash
 # 1. install Ollama: https://ollama.com  (Windows installer, CPU or GPU)
-ollama pull qwen2.5:7b        # a good all-round model with tool calling
-# or a smaller one for 8 GB RAM:  ollama pull llama3.2:3b
+ollama pull llama3.2:3b       # ~2 GB, runs on 8 GB RAM, CPU only is fine
+# better answers with more RAM:   ollama pull qwen2.5:7b
 # vision:  ollama pull llava   (or qwen2.5vl)
 
 # 2. tell Sakha to use it
@@ -255,7 +266,7 @@ sakha/
   cli.py                    argument parsing, startup, --check
   config.py                 local config + secrets
   memory.py                 SQLite memory
-  llm.py                    Ollama + Gemini clients, retries, fallback, vision
+  llm.py                    Ollama + Gemini, streaming, breaker, fast model, retries
   agent.py                  function-calling loop, events, cancel, confirmations
   i18n.py                   window labels (English / Bengali), theme presets
   plugins.py                loads your own tools from a folder
@@ -271,13 +282,14 @@ sakha/
     readers.py              read PDF/Word/Excel/PowerPoint/images, OCR, vision
     pdfout.py               make_pdf, table_to_pdf, images_to_pdf
     desktop.py              mouse, keyboard, windows (pyautogui + win32)
+    planner.py              tasks + memory_search (long jobs, long memory)
     github.py               create repo, push files, publish_code
     drive.py                Google Drive
     memtools.py             remember / recall / action log
 examples/plugins/           ready-made plugin examples
 docs/CUSTOMIZE.md           rename, recolour, persona, plugins, new model
 docs/PLAN.md                roadmap: what is next and why
-tests/smoke_test.py         60 checks, no API key needed
+tests/smoke_test.py         80 checks, no API key needed
 tests/ui_test.py            14 checks, headless UI test
 ```
 

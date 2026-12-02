@@ -1,4 +1,11 @@
-"""Local SQLite memory: chat history, long term notes, action log."""
+"""Local SQLite memory: chat history, summaries, notes, tasks, action log.
+
+Three kinds of memory:
+  * messages   - the raw conversation (trimmed over time)
+  * summaries  - a rolling summary of the older conversation (long term memory)
+  * notes      - small facts the agent chose to remember
+  * tasks      - a to-do list so a long job can survive a restart
+"""
 from __future__ import annotations
 
 import json
@@ -17,9 +24,24 @@ CREATE TABLE IF NOT EXISTS messages (
     content TEXT NOT NULL,
     created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS summaries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    text TEXT NOT NULL,
+    up_to_id INTEGER NOT NULL,
+    created_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS notes (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL,
+    updated_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    steps TEXT NOT NULL DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'open',
+    note TEXT NOT NULL DEFAULT '',
+    created_at REAL NOT NULL,
     updated_at REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS actions (
@@ -29,6 +51,7 @@ CREATE TABLE IF NOT EXISTS actions (
     result TEXT NOT NULL,
     created_at REAL NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at);
 """
 
 
@@ -45,13 +68,14 @@ class Memory:
             self._conn.commit()
 
     # ---------- messages ----------
-    def add_message(self, role: str, content: str) -> None:
+    def add_message(self, role: str, content: str) -> int:
         with self._lock:
-            self._conn.execute(
+            cur = self._conn.execute(
                 "INSERT INTO messages(role, content, created_at) VALUES (?,?,?)",
                 (role, content, time.time()),
             )
             self._conn.commit()
+            return int(cur.lastrowid or 0)
 
     def recent_messages(self, limit: int = 30) -> list[dict[str, str]]:
         with self._lock:
@@ -60,12 +84,79 @@ class Memory:
             ).fetchall()
         return [{"role": r, "content": c} for r, c in reversed(rows)]
 
+    def count_messages(self) -> int:
+        with self._lock:
+            return int(self._conn.execute("SELECT COUNT(*) FROM messages").fetchone()[0])
+
+    def messages_after(self, message_id: int, limit: int = 60) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id, role, content FROM messages WHERE id > ? ORDER BY id LIMIT ?",
+                (message_id, limit),
+            ).fetchall()
+        return [{"id": i, "role": r, "content": c} for i, r, c in rows]
+
+    def max_message_id(self) -> int:
+        with self._lock:
+            row = self._conn.execute("SELECT MAX(id) FROM messages").fetchone()
+        return int(row[0] or 0)
+
+    def search_messages(self, query: str, limit: int = 15) -> list[dict[str, Any]]:
+        """Find old messages by keyword - the agent's long term recall."""
+        needle = f"%{query.strip()}%"
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id, role, content, created_at FROM messages "
+                "WHERE content LIKE ? ORDER BY id DESC LIMIT ?",
+                (needle, limit),
+            ).fetchall()
+        return [
+            {
+                "id": i,
+                "role": r,
+                "text": c[:600],
+                "at": time.strftime("%Y-%m-%d %H:%M", time.localtime(ts)),
+            }
+            for i, r, c, ts in rows
+        ]
+
+    def prune_messages(self, keep_last: int = 200) -> int:
+        """Drop very old rows once they are covered by a summary."""
+        with self._lock:
+            keep_from = self._conn.execute(
+                "SELECT id FROM messages ORDER BY id DESC LIMIT 1 OFFSET ?", (keep_last,)
+            ).fetchone()
+            if not keep_from:
+                return 0
+            cur = self._conn.execute("DELETE FROM messages WHERE id < ?", (keep_from[0],))
+            self._conn.commit()
+            return int(cur.rowcount or 0)
+
     def clear_messages(self) -> int:
         with self._lock:
             n = self._conn.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
             self._conn.execute("DELETE FROM messages")
+            self._conn.execute("DELETE FROM summaries")
             self._conn.commit()
         return int(n)
+
+    # ---------- summaries ----------
+    def add_summary(self, text: str, up_to_id: int) -> None:
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO summaries(text, up_to_id, created_at) VALUES (?,?,?)",
+                (text, up_to_id, time.time()),
+            )
+            self._conn.commit()
+
+    def latest_summary(self) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT text, up_to_id FROM summaries ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+        if not row:
+            return None
+        return {"text": row[0], "up_to_id": int(row[1])}
 
     # ---------- notes ----------
     def set_note(self, key: str, value: str) -> None:
@@ -90,6 +181,49 @@ class Memory:
     def delete_note(self, key: str) -> bool:
         with self._lock:
             cur = self._conn.execute("DELETE FROM notes WHERE key=?", (key,))
+            self._conn.commit()
+        return cur.rowcount > 0
+
+    # ---------- tasks ----------
+    def add_task(self, title: str, steps: list[str] | None = None) -> int:
+        now = time.time()
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO tasks(title, steps, status, created_at, updated_at) VALUES (?,?,?,?,?)",
+                (title, json.dumps(steps or [], ensure_ascii=False), "open", now, now),
+            )
+            self._conn.commit()
+            return int(cur.lastrowid or 0)
+
+    def list_tasks(self, status: str = "", limit: int = 30) -> list[dict[str, Any]]:
+        sql = "SELECT id, title, steps, status, note, updated_at FROM tasks"
+        params: list[Any] = []
+        if status:
+            sql += " WHERE status = ?"
+            params.append(status)
+        sql += " ORDER BY id DESC LIMIT ?"
+        params.append(limit)
+        with self._lock:
+            rows = self._conn.execute(sql, params).fetchall()
+        out = []
+        for i, title, steps, st, note, ts in rows:
+            try:
+                step_list = json.loads(steps)
+            except json.JSONDecodeError:
+                step_list = []
+            out.append({
+                "id": i, "title": title, "steps": step_list, "status": st, "note": note,
+                "updated": time.strftime("%Y-%m-%d %H:%M", time.localtime(ts)),
+            })
+        return out
+
+    def update_task(self, task_id: int, status: str = "", note: str = "") -> bool:
+        with self._lock:
+            cur = self._conn.execute(
+                "UPDATE tasks SET status = COALESCE(NULLIF(?, ''), status), "
+                "note = COALESCE(NULLIF(?, ''), note), updated_at = ? WHERE id = ?",
+                (status, note, time.time(), task_id),
+            )
             self._conn.commit()
         return cur.rowcount > 0
 

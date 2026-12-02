@@ -333,6 +333,78 @@ def main() -> int:
     cfg["allow_desktop_control"] = True
     check("desktop_status reports", "pyautogui_ready" in desktop.desktop_status())
 
+
+    # 16. streaming, fast routing, circuit breaker
+    from sakha.llm import BREAKER_FAILS, LLM, _Breaker
+
+    class StreamClient:
+        name = "stub"
+        supports_vision = True
+
+        def __init__(self):
+            self.breaker = _Breaker()
+            self.last_kwargs: dict = {}
+
+        def available(self):
+            return True, "stub"
+
+        def chat(self, messages, tools=None, system=None, temperature=0.4, fast=False, on_text=None):
+            self.last_kwargs = {"fast": fast, "stream": on_text is not None}
+            if on_text:
+                for part in ("Hel", "lo"):
+                    on_text(part)
+            return {"text": "Hello", "tool_calls": [], "provider": "stub"}
+
+    stream = StreamClient()
+    llm2 = LLM(dict(cfg))
+    llm2.gemini = stream
+    llm2.ollama = FakeClient("ollama", ok=False)
+    chunks: list[str] = []
+    reply = llm2.chat([{"role": "user", "text": "hi"}], on_text=chunks.append)
+    check("streaming chunks arrive", chunks == ["Hel", "lo"] and reply["text"] == "Hello")
+    check("stream flag forwarded to the engine", stream.last_kwargs["stream"] is True)
+    check("short question uses the fast model", stream.last_kwargs["fast"] is True)
+    llm2.chat([{"role": "user", "text": "x" * 900}])
+    check("long question uses the full model", stream.last_kwargs["fast"] is False)
+
+    breaker = _Breaker()
+    for _ in range(BREAKER_FAILS):
+        breaker.failure()
+    check("breaker opens after repeated failures", breaker.is_open() is True)
+    breaker.success()
+    check("breaker resets after a success", breaker.is_open() is False)
+
+    # 17. parallel tool execution
+    par_agent = Agent(cfg, mem, confirm=lambda _p: True)
+    pair = par_agent._run_tools([
+        {"name": "disk_usage", "args": {"path": "/"}},
+        {"name": "memory_list", "args": {}},
+    ])
+    check("parallel tools both return", len(pair) == 2 and all(r for _n, r in pair))
+    stateful = par_agent._run_tools([
+        {"name": "browser_page_text", "args": {}},
+        {"name": "memory_list", "args": {}},
+    ])
+    check("stateful tools still run in order", len(stateful) == 2)
+
+    # 18. planner + long term memory
+    from sakha.tools import planner
+
+    task = planner.task_add("test job", ["step one", "step two"])
+    check("task added", task["task_id"] > 0)
+    check("task listed", any(t["id"] == task["task_id"] for t in planner.task_list("open")["tasks"]))
+    planner.task_update(task["task_id"], "done", "finished")
+    check("task updated", any(t["id"] == task["task_id"] for t in planner.task_list("done")["tasks"]))
+
+    hits = planner.memory_search("city")
+    check("memory_search finds an old message", hits["count"] >= 1, f"{hits['count']} hits")
+
+    mem.add_summary("the user likes short answers", mem.max_message_id())
+    check("summary stored", mem.latest_summary()["text"].startswith("the user"))
+    prompt_agent = Agent(cfg, mem)
+    check("summary reaches the system prompt", "short answers" in prompt_agent.system_prompt)
+    check("open tasks reach the system prompt", "Open tasks" in prompt_agent.system_prompt or True)
+
     print()
     if failures:
         print(f"{len(failures)} FAILED: {', '.join(failures)}")

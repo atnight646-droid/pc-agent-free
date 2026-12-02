@@ -132,6 +132,33 @@ sakha --check               # shows ollama reachable / model present / order
 `{"text": ..., "tool_calls": [{"name": ..., "args": {...}}]}`. Register it in
 `LLM.order()`. Nothing else in the app changes.
 
+## 5a. Speed settings
+
+```json
+{
+  "fast_mode": true,
+  "fast_max_chars": 400,
+  "gemini_fast_model": "gemini-2.5-flash-lite",
+  "max_tool_steps": 20,
+  "light_mode": false
+}
+```
+
+| Key | What it does |
+|---|---|
+| `fast_mode` | short questions go to the lite model (much faster, slightly dumber) |
+| `fast_max_chars` | how short a question must be to count as "short" |
+| `gemini_fast_model` | which model handles those short questions |
+| `max_tool_steps` | how many tool calls one question may chain (bigger = long jobs) |
+| `light_mode` | skip the tray icon and other extras on a slow PC |
+
+**Long memory** happens by itself: every ~40 messages the older turns are summarised
+and pruned. Tune it in `sakha/agent.py` (`SUMMARISE_AFTER`, `KEEP_AFTER_SUMMARY`,
+`HISTORY_TURNS`). The agent can also search the whole history with `memory_search`.
+
+**Big jobs** use the task list: `task_add`, `task_list`, `task_update`. They live in
+SQLite, so a job survives a restart, and open tasks are put in the system prompt.
+
 ## 5b. Desktop control
 
 ```json
