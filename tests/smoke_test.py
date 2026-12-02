@@ -714,6 +714,41 @@ def main() -> int:
     check("plugin is loaded as a tool", "shout_tool" in REGISTRY)
     check("the new tool actually works", REGISTRY["shout_tool"].func(text="hi")["out"] == "HI")
 
+    # 38. team mode
+    from sakha.team import Team
+
+    seen: list[str] = []
+
+    def factory():
+        def ask(text):
+            seen.append(text)
+            return f"done: {text}"
+        return ask
+
+    team = Team(factory, merge_fn=lambda tasks, answers: " | ".join(answers), max_workers=3)
+    out = team.run(["task one", "task two"])
+    check("team runs every task", out["finished"] == 2 and len(seen) == 2)
+    check("team merges the answers", "done: task one" in out["merged"])
+    check("team caps the worker count", Team(factory, max_workers=9).max_workers == 5)
+    check("team rejects an empty list", "error" in team.run([]))
+
+    # 39. speech tools report honestly off Windows
+    from sakha.tools import speech
+
+    said = speech.speak("hello")
+    check("speak says Windows only here", said["spoken"] is False and "Windows" in said["error"])
+    check("listen says Windows only here", "error" in speech.listen(2))
+
+    # 40. index a single file
+    from sakha.tools import knowledge as index_tools
+
+    single = tmp / "single-note.txt"
+    single.write_text("Sakha single file index test", encoding="utf-8")
+    before_docs = idx.stats()["documents"]
+    added = index_tools.index_file(str(single))
+    check("index_file adds one document",
+          added["chunks"] >= 1 and idx.stats()["documents"] == before_docs + 1)
+
     print()
     if failures:
         print(f"{len(failures)} FAILED: {', '.join(failures)}")

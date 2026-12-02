@@ -34,6 +34,8 @@ from . import bridge  # noqa: E402,F401
 from . import diag  # noqa: E402,F401
 from . import sandbox  # noqa: E402,F401
 from . import learning  # noqa: E402,F401
+from . import team  # noqa: E402,F401
+from . import speech  # noqa: E402,F401
 from . import schedule  # noqa: E402,F401
 
 __all__ = ["REGISTRY", "declarations", "names", "tool", "S", "I", "N", "B", "ARR", "OBJ", "Tool"]

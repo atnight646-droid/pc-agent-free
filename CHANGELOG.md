@@ -1,5 +1,26 @@
 # Changelog
 
+## 11.1.0 - a team, a voice, and a live index
+
+### Team mode
+- `team_run` takes 2-5 independent jobs, gives each one its **own agent in its own
+  thread**, then merges the answers into a single reply.
+- Team workers run with confirmation turned off, so a parallel job can never delete or
+  uninstall anything - those still go through the normal path where you are asked.
+
+### Voice
+- `speak` says a line out loud through the Windows speech engine (no extra package).
+- `listen` grabs a few seconds of microphone and returns what it heard - best effort,
+  Windows only, and it says so plainly when it cannot.
+
+### The index follows you
+- `index_file` adds a single file to the local document index.
+- Anything that lands in a **watched folder** and is a document is indexed
+  automatically, so `search_docs` already knows about it.
+
+### Also
+- 4 new tools (118 total).
+
 ## 11.0.0 - a sandbox, and it learns
 
 ### Sandbox

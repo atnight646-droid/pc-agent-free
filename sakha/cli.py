@@ -257,6 +257,17 @@ def main(argv: list[str] | None = None) -> int:
 
         def _on_new_file(rule: dict[str, Any], path: str) -> None:
             name = _Path(path).name
+            # a document that lands in a watched folder goes into the local index
+            if _Path(path).suffix.lower() in {'.pdf', '.docx', '.xlsx', '.pptx', '.txt', '.md', '.csv'}:
+                def index_job() -> None:
+                    try:
+                        from sakha.indexer import get_index
+
+                        get_index().add_file(_Path(path))
+                    except Exception:  # noqa: BLE001
+                        pass
+
+                threading.Thread(target=index_job, daemon=True).start()
             ui.events.put(("status", f"watcher: {name}"))
             action = str(rule.get("action") or "").strip()
 

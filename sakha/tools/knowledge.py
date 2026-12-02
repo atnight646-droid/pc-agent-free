@@ -30,6 +30,20 @@ def index_folder(folder: str, rebuild: bool = False, max_files: int = 500) -> di
 
 
 @tool(
+    "index_file",
+    "Add one file to the local document index (PDF, Word, Excel, PowerPoint, text, code).",
+    OBJ({"path": S("File to index")}, required=["path"]),
+)
+def index_file(path: str) -> dict[str, Any]:
+    from pathlib import Path as _Path
+
+    file = _Path(path).expanduser()
+    if not file.is_file():
+        return {"error": f"file nei: {file}"}
+    return get_index().add_file(file)
+
+
+@tool(
     "search_docs",
     "Search the local document index. Returns the best matching chunks with their file "
     "paths, so answers can cite where they came from.",

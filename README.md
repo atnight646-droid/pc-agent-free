@@ -62,9 +62,11 @@ the code it writes for you.
 | **Sandbox** | `sandbox_run` runs code you wrote in a throwaway folder — no secrets in the environment, timeout, capped output |
 | **Learns** | every failed tool writes a lesson; the best lessons go into the system prompt, so it stops repeating mistakes |
 | **Extends itself** | `plugin_write` writes a new tool, checks the syntax and loads it without a restart |
+| **Team mode** | `team_run` gives 2-5 independent jobs their own agent in their own thread, then merges the answers |
+| **Voice** | `speak` reads a line out loud with the Windows speech engine; `listen` grabs a few seconds of microphone |
 | **Automation** | scheduled jobs (`schedule_add`), a global hotkey, reminders, and a folder-cleanup habit you never have to remember |
 
-114 tools ship in the box, and you can add more without touching the source.
+118 tools ship in the box, and you can add more without touching the source.
 
 ### Built to be friendly
 
