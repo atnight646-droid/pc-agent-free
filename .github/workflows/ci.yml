@@ -20,11 +20,11 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install (no heavy browser/drive extras)
+      - name: Install (no browser/drive extras)
         run: |
           python -m pip install --upgrade pip
           pip install -e . --no-deps
-          pip install requests
+          pip install requests pymupdf python-docx openpyxl python-pptx pillow
 
       - name: Byte-compile every file
         run: python -m compileall -q sakha main.py publish.py tests

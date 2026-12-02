@@ -27,6 +27,15 @@ def check(name: str, ok: bool, detail: str = "") -> None:
         failures.append(name)
 
 
+def have(module: str) -> bool:
+    """Is an optional library importable on this machine?"""
+    try:
+        __import__(module)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def main() -> int:
     cfg = load_config()
     tmp = Path(tempfile.mkdtemp(prefix="sakha-test-"))
@@ -199,63 +208,67 @@ def main() -> int:
     check("empty repo: later writes use the branch", (puts[1][2] or {}).get("branch") == "main")
     check("push reports the files", len(result["files_written"]) == 2)
 
-    # 12. read every file type
-    from sakha.tools import pdfout, readers
+    _missing = [m for m in ("docx", "openpyxl", "pptx", "fitz", "PIL") if not have(m)]
+    if _missing:
+        print(f"SKIP  document + pdf tests (missing: {', '.join(_missing)})")
+    else:
+        # 12. read every file type
+        from sakha.tools import pdfout, readers
 
-    docs = tmp / "docs"
-    docs.mkdir(exist_ok=True)
-    (docs / "a.txt").write_text("hello sakha", encoding="utf-8")
-    (docs / "b.csv").write_text("name,mark\nAt,90\n", encoding="utf-8")
+        docs = tmp / "docs"
+        docs.mkdir(exist_ok=True)
+        (docs / "a.txt").write_text("hello sakha", encoding="utf-8")
+        (docs / "b.csv").write_text("name,mark\nAt,90\n", encoding="utf-8")
 
-    import docx as _docx
+        import docx as _docx
 
-    d = _docx.Document()
-    d.add_paragraph("assignment question 1")
-    d.add_paragraph("answer text")
-    d.save(str(docs / "c.docx"))
+        d = _docx.Document()
+        d.add_paragraph("assignment question 1")
+        d.add_paragraph("answer text")
+        d.save(str(docs / "c.docx"))
 
-    import openpyxl
+        import openpyxl
 
-    wb = openpyxl.Workbook()
-    wb.active.append(["roll", "name"])
-    wb.active.append([1, "At Night"])
-    wb.save(str(docs / "d.xlsx"))
+        wb = openpyxl.Workbook()
+        wb.active.append(["roll", "name"])
+        wb.active.append([1, "At Night"])
+        wb.save(str(docs / "d.xlsx"))
 
-    from pptx import Presentation
+        from pptx import Presentation
 
-    prs = Presentation()
-    slide = prs.slides.add_slide(prs.slide_layouts[5])
-    slide.shapes.title.text = "slide title"
-    prs.save(str(docs / "e.pptx"))
+        prs = Presentation()
+        slide = prs.slides.add_slide(prs.slide_layouts[5])
+        slide.shapes.title.text = "slide title"
+        prs.save(str(docs / "e.pptx"))
 
-    import fitz
+        import fitz
 
-    pdf_doc = fitz.open()
-    page = pdf_doc.new_page()
-    page.insert_text((60, 80), "this is a real pdf page with enough text to count as text", fontsize=11)
-    pdf_doc.save(str(docs / "f.pdf"))
-    pdf_doc.close()
+        pdf_doc = fitz.open()
+        page = pdf_doc.new_page()
+        page.insert_text((60, 80), "this is a real pdf page with enough text to count as text", fontsize=11)
+        pdf_doc.save(str(docs / "f.pdf"))
+        pdf_doc.close()
 
-    for name, needle in (("a.txt", "sakha"), ("b.csv", "At,90"), ("c.docx", "assignment"),
-                         ("d.xlsx", "At Night"), ("e.pptx", "slide title"), ("f.pdf", "real pdf")):
-        got = readers.read_file(str(docs / name))
-        check(f"read_file {name}", needle in got.get("text", ""), got.get("kind", ""))
+        for name, needle in (("a.txt", "sakha"), ("b.csv", "At,90"), ("c.docx", "assignment"),
+                             ("d.xlsx", "At Night"), ("e.pptx", "slide title"), ("f.pdf", "real pdf")):
+            got = readers.read_file(str(docs / name))
+            check(f"read_file {name}", needle in got.get("text", ""), got.get("kind", ""))
 
-    check("file_summary", "preview" in readers.file_summary(str(docs / "c.docx")))
-    check("pdf_info", pdfout.pdf_info(str(docs / "f.pdf"))["text_layer"] == "text")
+        check("file_summary", "preview" in readers.file_summary(str(docs / "c.docx")))
+        check("pdf_info", pdfout.pdf_info(str(docs / "f.pdf"))["text_layer"] == "text")
 
-    # 13. make PDFs
-    made = pdfout.make_pdf("# Report\n\n- one\n- two\n\npara text", str(tmp / "out" / "note.pdf"), "Title")
-    check("make_pdf", Path(made["saved"]).is_file() and made["pages"] >= 1)
-    table = pdfout.table_to_pdf(["roll", "name"], [[1, "At"], [2, "Night"]], str(tmp / "out" / "t.pdf"), "Marks")
-    check("table_to_pdf", Path(table["saved"]).is_file())
+        # 13. make PDFs
+        made = pdfout.make_pdf("# Report\n\n- one\n- two\n\npara text", str(tmp / "out" / "note.pdf"), "Title")
+        check("make_pdf", Path(made["saved"]).is_file() and made["pages"] >= 1)
+        table = pdfout.table_to_pdf(["roll", "name"], [[1, "At"], [2, "Night"]], str(tmp / "out" / "t.pdf"), "Marks")
+        check("table_to_pdf", Path(table["saved"]).is_file())
 
-    from PIL import Image
+        from PIL import Image
 
-    img1 = tmp / "shot1.png"
-    Image.new("RGB", (200, 120), (20, 40, 90)).save(img1)
-    combo = pdfout.images_to_pdf([str(img1), str(img1)], str(tmp / "out" / "imgs.pdf"))
-    check("images_to_pdf", Path(combo["saved"]).is_file() and combo["pages"] == 2)
+        img1 = tmp / "shot1.png"
+        Image.new("RGB", (200, 120), (20, 40, 90)).save(img1)
+        combo = pdfout.images_to_pdf([str(img1), str(img1)], str(tmp / "out" / "imgs.pdf"))
+        check("images_to_pdf", Path(combo["saved"]).is_file() and combo["pages"] == 2)
 
     # 14. provider plumbing
     from sakha.llm import GeminiClient, LLM, LLMError, OllamaClient, to_openai_tools
