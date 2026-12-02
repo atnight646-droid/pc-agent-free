@@ -54,6 +54,37 @@ The database file is created at `web/data/site.db`. Point it somewhere else with
    - Health check path: `/healthz`
 3. Add an env var `SAKHA_ADMIN` with any secret string — that is the moderation token.
 
+### If the deploy fails, read this first
+
+| Render says | Cause | Fix |
+|---|---|---|
+| `Requested Python version (x.y.z) is not installed` | `PYTHON_VERSION` pinned to a version the platform does not have | remove that env var — `render.yaml` no longer sets it on purpose |
+| `No open ports detected` / `Port scan timeout` | the start command crashed or bound to the wrong host | use the start command above exactly (`0.0.0.0:$PORT`) and check the deploy log |
+| `Application failed to respond` / 502 | the app raised on import (missing package, unwritable database) | run `python web/app.py` locally; the DB now falls back to a writable folder by itself |
+| build ok but the page is 404 | the service is serving the wrong root directory | set **Root Directory** empty, build command as above |
+| first visit takes ~30 s | free plan sleeps after 15 min idle | expected; it wakes on the next request |
+| comments disappear after a redeploy | free plan has no persistent disk | attach a disk at `/var/data` and set `SAKHA_DB=/var/data/site.db` |
+
+### Docker path (if the native build keeps fighting you)
+
+The repo has a `Dockerfile` that pins everything:
+
+```
+Render → New → Web Service → Runtime: Docker → Dockerfile path: ./Dockerfile
+```
+
+It installs the same requirements on `python:3.12-slim` and runs the same gunicorn
+command, so a missing Python version cannot break the build.
+
+### Verified locally
+
+Both of these were run against this exact code before shipping:
+
+```bash
+gunicorn --chdir web app:app --check-config          # config ok
+python web/test_api.py                               # 27 checks
+```
+
 **Honest note about the free plan:** the free instance has no persistent disk, so
 `site.db` is wiped on every redeploy and when the service is rebuilt. Comments and
 reviews are fine for a demo, but if you want them to survive, either

@@ -14,3 +14,7 @@ screenshots/
 build/
 dist/
 .pytest_cache/
+
+web/data/
+*.db
+.gunicorn/

@@ -1,8 +1,15 @@
 # Render blueprint - https://render.com/docs/blueprint-spec
-# Free plan: the site sleeps after 15 minutes idle and wakes on the next visit.
-# The free plan has no persistent disk, so the SQLite file resets on redeploy.
-# Attach a paid disk (mount path /var/data) and set SAKHA_DB to
-# /var/data/site.db if you want comments and reviews to survive deploys.
+#
+# Deploy: Render -> New -> Blueprint -> pick this repo. It reads this file.
+#
+# Notes:
+#  * No PYTHON_VERSION pin on purpose: pinning a version the platform does not
+#    have is the classic "build failed" error. Render picks a supported one.
+#  * No SAKHA_DB on purpose: the app writes to web/data/site.db, which always
+#    exists and is always writable inside the container.
+#  * Free plan: the service sleeps after 15 min idle and the disk is ephemeral,
+#    so comment/review rows reset on redeploy. Attach a disk at /var/data and set
+#    SAKHA_DB=/var/data/site.db if you need them to survive.
 services:
   - type: web
     name: sakha-site
@@ -11,11 +18,8 @@ services:
     buildCommand: pip install -r web/requirements.txt
     startCommand: gunicorn --chdir web app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60
     healthCheckPath: /healthz
+    autoDeploy: true
     envVars:
-      - key: PYTHON_VERSION
-        value: "3.12.6"
-      - key: SAKHA_DB
-        value: /opt/render/project/src/web/data/site.db
       - key: SAKHA_ZIP_URL
         value: https://github.com/atnight646-droid/pc-agent-free/archive/refs/heads/main.zip
       - key: SAKHA_REPO_URL

@@ -19,6 +19,7 @@ import hashlib
 import os
 import re
 import sqlite3
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -76,13 +77,29 @@ _rate: dict[str, list[float]] = {}
 
 # ------------------------------------------------------------------ db
 def _connect() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH), timeout=10)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.executescript(SCHEMA)
-    conn.commit()
-    return conn
+    """Open the database, falling back to a writable place if the first path fails.
+
+    A read-only or missing folder is the usual reason a fresh deploy answers 502,
+    so instead of crashing we try a few sane locations in order.
+    """
+    candidates = [DB_PATH, BASE / "data" / "site.db", Path(tempfile.gettempdir()) / "sakha-site.db"]
+    last_error: Exception | None = None
+    for path in candidates:
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            conn = sqlite3.connect(str(path), timeout=10)
+            conn.row_factory = sqlite3.Row
+            try:
+                conn.execute("PRAGMA journal_mode=WAL")
+            except sqlite3.Error:
+                pass  # some network filesystems refuse WAL; the app still works
+            conn.executescript(SCHEMA)
+            conn.commit()
+            return conn
+        except (OSError, sqlite3.Error) as exc:
+            last_error = exc
+            continue
+    raise RuntimeError(f"kono writable database path pai ni: {last_error}")
 
 
 def db() -> sqlite3.Connection:
