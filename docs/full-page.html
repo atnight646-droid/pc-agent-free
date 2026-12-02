@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sakha · সখা — your PC companion</title>
+<meta name="description" content="Sakha is a free, local AI companion for Windows. It tidies your files, reads any document, drives Chrome and real apps, makes PDFs and writes code. No GPU needed.">
+<meta property="og:title" content="Sakha — your PC companion">
+<meta property="og:description" content="Free, local, no GPU. Install in one click.">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='30' fill='%231d4ed8'/><circle cx='24' cy='26' r='5' fill='white'/><circle cx='40' cy='26' r='5' fill='white'/><path d='M22 38 q10 10 20 0' stroke='white' stroke-width='4' fill='none' stroke-linecap='round'/></svg>">
+</head>
+<body>
+
+<nav class="nav">
+  <a class="brand" href="#top"><span class="dot"></span> Sakha <small>সখা</small></a>
+  <div class="links">
+    <a href="#install">Install</a>
+    <a href="#features">Features</a>
+    <a href="#reviews">Reviews</a>
+    <a href="#comments">Comments</a>
+    <a class="ghost" id="repo-link" href="#" target="_blank" rel="noopener">GitHub</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="hero-text">
+    <p class="pill">Free · Windows 10 / 11 · no GPU needed</p>
+    <h1>Your PC, with a <span class="grad">companion</span> that does the work.</h1>
+    <p class="lead">
+      Sakha (সখা — “friend”) floats on your screen. Ask it to tidy a folder, read a PDF,
+      find a duplicate, drive Chrome, run a query, or write and publish code.
+      It runs on <b>your</b> machine, with <b>your</b> key — or fully offline with Ollama.
+    </p>
+    <div class="cta">
+      <button class="btn primary" id="install-btn">One-click install</button>
+      <a class="btn" href="/download">Download ZIP</a>
+      <a class="btn quiet" href="#install">Other ways</a>
+    </div>
+    <div class="cmd" id="cmd-box">
+      <code id="cmd-text">powershell -c "irm https://SAKHA-SITE/install.ps1 | iex"</code>
+      <button class="copy" id="copy-btn" title="Copy">copy</button>
+    </div>
+    <p class="tiny" id="install-note">Windows PowerShell. It downloads Sakha, sets up Python, and puts a shortcut on your desktop.</p>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <div class="bot">
+      <div class="eye"></div><div class="eye"></div><div class="smile"></div>
+    </div>
+    <div class="chat-bubble">Downloads folder ta organise koro</div>
+    <div class="chat-bubble botb">12 file ke 7 folder e sajiye diyechi — Images, Documents, Videos…</div>
+  </div>
+</header>
+
+<section class="strip">
+  <div><b id="stat-reviews">0</b><span>reviews</span></div>
+  <div><b id="stat-rating">–</b><span>average rating</span></div>
+  <div><b id="stat-comments">0</b><span>comments</span></div>
+  <div><b id="stat-likes">0</b><span>likes</span></div>
+</section>
+
+<section id="install" class="section">
+  <h2>Install — three ways</h2>
+  <p class="sub">All free. Nothing is uploaded; your keys stay in <code>%APPDATA%\sakha</code>.</p>
+  <div class="cards">
+    <article class="card">
+      <h3>1 · One click</h3>
+      <p>Run this in PowerShell and walk away. It installs Python packages, Chromium for the browser tools, and a desktop shortcut.</p>
+      <pre><code>powershell -c "irm https://SAKHA-SITE/install.ps1 | iex"</code></pre>
+      <a class="btn small" href="/install.ps1">Download install.ps1</a>
+    </article>
+    <article class="card">
+      <h3>2 · ZIP</h3>
+      <p>No Python knowledge needed: extract, double-click <code>setup.bat</code> once, then <code>run.bat</code>.</p>
+      <a class="btn small" href="/download">Download ZIP</a>
+    </article>
+    <article class="card">
+      <h3>3 · pip</h3>
+      <p>For people who live in a terminal.</p>
+      <pre><code>git clone https://github.com/atnight646-droid/pc-agent-free
+cd pc-agent-free
+pip install .
+playwright install chromium
+sakha</code></pre>
+    </article>
+  </div>
+  <div class="note">
+    <b>After install:</b> open the bot, press <b>Settings</b>, paste a free Gemini key
+    (<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>)
+    — or install <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a> and run
+    <code>ollama pull llama3.2:3b</code> to stay fully offline.
+  </div>
+</section>
+
+<section id="features" class="section">
+  <h2>What it actually does</h2>
+  <p class="sub">77 tools, one chat box.</p>
+  <div class="grid">
+    <div class="card"><h3>Files</h3><p>Organise a messy folder, find duplicates by hash, delete junk with a dry run, search, zip, unzip.</p></div>
+    <div class="card"><h3>Read anything</h3><p>PDF, Word, Excel, PowerPoint, CSV, code, images, scanned pages — read with vision.</p></div>
+    <div class="card"><h3>Make PDFs</h3><p>Markdown to A4, real bordered tables, screenshots to PDF. Bengali text renders properly.</p></div>
+    <div class="card"><h3>Chrome &amp; YouTube</h3><p>Drives a real Chrome window with your own logins: search, click, read pages, run code on onecompiler.</p></div>
+    <div class="card"><h3>Desktop</h3><p>Clicks, types and hotkeys inside real apps — MySQL Workbench, Excel, anything.</p></div>
+    <div class="card"><h3>Code &amp; GitHub</h3><p>Writes files, runs them locally, then publishes to a public repo in one step.</p></div>
+    <div class="card"><h3>Fast</h3><p>Streaming answers, pooled connections, a lite model for short questions, parallel tools.</p></div>
+    <div class="card"><h3>Long memory</h3><p>A rolling summary of your history plus a searchable log, so it still remembers last week.</p></div>
+  </div>
+</section>
+
+<section id="reviews" class="section">
+  <h2>Reviews</h2>
+  <p class="sub">Tell people what worked and what did not. No account needed.</p>
+  <div class="split">
+    <form class="card form" id="review-form">
+      <h3>Leave a review</h3>
+      <label>Your name <input name="name" maxlength="40" placeholder="At Night"></label>
+      <label>Rating
+        <div class="stars" id="star-picker" role="radiogroup" aria-label="rating">
+          <button type="button" data-star="1" aria-label="1 star">★</button>
+          <button type="button" data-star="2" aria-label="2 stars">★</button>
+          <button type="button" data-star="3" aria-label="3 stars">★</button>
+          <button type="button" data-star="4" aria-label="4 stars">★</button>
+          <button type="button" data-star="5" aria-label="5 stars">★</button>
+        </div>
+      </label>
+      <label>Review <textarea name="text" rows="4" maxlength="1500" placeholder="Ki bhalo laglo, ki holo na…"></textarea></label>
+      <button class="btn primary" type="submit">Post review</button>
+      <p class="msg" id="review-msg"></p>
+    </form>
+    <div class="list" id="review-list"><p class="muted">Loading…</p></div>
+  </div>
+</section>
+
+<section id="comments" class="section">
+  <h2>Comments</h2>
+  <p class="sub">Questions, bugs, ideas — all welcome.</p>
+  <div class="split">
+    <form class="card form" id="comment-form">
+      <h3>Write a comment</h3>
+      <label>Your name <input name="name" maxlength="40" placeholder="Anonymous"></label>
+      <label>Comment <textarea name="text" rows="4" maxlength="1500" placeholder="Kono proshno ba poramorsho…"></textarea></label>
+      <button class="btn primary" type="submit">Post comment</button>
+      <p class="msg" id="comment-msg"></p>
+    </form>
+    <div class="list" id="comment-list"><p class="muted">Loading…</p></div>
+  </div>
+</section>
+
+<footer class="footer">
+  <p><b>Sakha</b> · MIT licence · free for everyone, forever.</p>
+  <p class="muted">Built to run on your own PC. Keys never leave your machine.
+    <a id="repo-link-2" href="#" target="_blank" rel="noopener">Source on GitHub</a></p>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -34,6 +34,10 @@ def main() -> int:
     # page + meta
     page = client.get("/")
     check("landing page served", page.status_code == 200 and b"Sakha" in page.data)
+    check("page has the install button", b"install-btn" in page.data)
+    check("page has no review form", b"review-form" not in page.data)
+    check("page has no comment form", b"comment-form" not in page.data)
+    check("page loads app.js", b"app.js" in page.data)
     check("healthz", client.get("/healthz").get_json()["ok"] is True)
     meta = client.get("/api/meta").get_json()
     check("meta has repo", "github.com" in meta["repo"])
