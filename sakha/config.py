@@ -24,6 +24,11 @@ DEFAULTS: dict[str, Any] = {
     "light_mode": False,
     "ollama_url": "http://localhost:11434",
     "ollama_model": "llama3.2:3b",
+    # --- any OpenAI-compatible API (OpenAI, Groq, OpenRouter, DeepSeek, LM Studio...) ---
+    "openai_base_url": "",
+    "openai_api_key": "",
+    "openai_model": "",
+    "openai_label": "",
     "github_token": "",
     "github_owner": "",
     "google_drive_credentials": "",

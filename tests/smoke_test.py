@@ -473,6 +473,39 @@ def main() -> int:
     usage.flush_to(mem)
     check("usage flushed to memory", mem.get_note("usage_llm_calls") == "2")
 
+    # 22. any OpenAI-compatible API
+    from sakha.llm import LLM as LLMClass
+    from sakha.llm import OpenAICompatClient, PROVIDER_PRESETS
+
+    check("api presets exist", "groq" in PROVIDER_PRESETS and "openrouter" in PROVIDER_PRESETS)
+    check("remote api needs a key",
+          OpenAICompatClient("https://api.groq.com/openai/v1", "", "m").available()[0] is False)
+    check("local api needs no key",
+          OpenAICompatClient("http://localhost:1234/v1", "", "m").available()[0] is True)
+
+    api = OpenAICompatClient("https://api.openai.com/v1", "sk-test", "gpt-4o-mini")
+    check("api with key is ready", api.available()[0] is True)
+
+    convo = [
+        {"role": "user", "text": "hi", "images": [{"mime": "image/png", "b64": "AAA"}]},
+        {"role": "assistant", "text": "", "tool_calls": [{"name": "memory_list", "args": {}}]},
+        {"role": "tool", "text": "{}", "tool_name": "memory_list"},
+    ]
+    conv = api._convert(convo, "SYS")
+    check("openai: system message first", conv[0]["role"] == "system")
+    check("openai: image becomes image_url",
+          any(p.get("type") == "image_url" for p in conv[1]["content"]))
+    check("openai: tool call gets an id", conv[2]["tool_calls"][0]["id"] == "call_1")
+    check("openai: tool result reuses the id", conv[3]["tool_call_id"] == "call_1")
+
+    norm = api._normalise({"choices": [{"message": {"content": "hello", "tool_calls": [
+        {"function": {"name": "disk_usage", "arguments": '{"path": "/"}'}}]}}]})
+    check("openai: normalise text", norm["text"] == "hello")
+    check("openai: normalise tool arguments", norm["tool_calls"][0]["args"] == {"path": "/"})
+
+    api_first = LLMClass(dict(cfg, llm_provider="openai"))
+    check("provider=openai puts the api first", api_first.order()[0].name == "openai")
+
     print()
     if failures:
         print(f"{len(failures)} FAILED: {', '.join(failures)}")

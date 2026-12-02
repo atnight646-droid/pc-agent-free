@@ -159,6 +159,40 @@ and pruned. Tune it in `sakha/agent.py` (`SUMMARISE_AFTER`, `KEEP_AFTER_SUMMARY`
 **Big jobs** use the task list: `task_add`, `task_list`, `task_update`. They live in
 SQLite, so a job survives a restart, and open tasks are put in the system prompt.
 
+## 5d. Any API key (OpenAI, Groq, OpenRouter, DeepSeek, LM Studio...)
+
+Sakha does not lock you to one provider. Anything that speaks the OpenAI
+`/chat/completions` API works — tools, streaming and images included.
+
+```json
+{
+  "llm_provider": "openai",
+  "api_preset": "groq",
+  "openai_base_url": "https://api.groq.com/openai/v1",
+  "openai_api_key": "gsk_...",
+  "openai_model": "llama-3.3-70b-versatile"
+}
+```
+
+Ready-made presets (Settings → Keys → *Any API* fills the URL and model for you):
+
+| Preset | Base URL | Model |
+|---|---|---|
+| `openai` | `https://api.openai.com/v1` | `gpt-4o-mini` |
+| `groq` | `https://api.groq.com/openai/v1` | `llama-3.3-70b-versatile` |
+| `openrouter` | `https://openrouter.ai/api/v1` | `google/gemini-2.0-flash-001` |
+| `deepseek` | `https://api.deepseek.com/v1` | `deepseek-chat` |
+| `together` | `https://api.together.xyz/v1` | `meta-llama/Llama-3.3-70B-Instruct-Turbo` |
+| `mistral` | `https://api.mistral.ai/v1` | `mistral-small-latest` |
+| `lmstudio` | `http://localhost:1234/v1` | `local-model` (no key needed) |
+| `custom` | anything you type | anything you type |
+
+- A key is required for a remote URL; a `localhost` / `127.0.0.1` URL works without one.
+- `llm_provider` accepts `openai` (or `custom` / `any`). The fallback order then
+  becomes any-API → Gemini → Ollama, so one dead provider never stops you.
+- The three engines can all be configured at once; `auto` picks whatever is ready,
+  preferring the local one.
+
 ## 5b. Desktop control
 
 ```json

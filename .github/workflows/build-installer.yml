@@ -1,0 +1,73 @@
+name: installer
+
+# Builds the real Windows app:
+#   Sakha.exe        (PyInstaller, one file, no console)
+#   SakhaSetup.exe   (Inno Setup: double-click install, Start Menu, uninstaller)
+#
+# Runs on every tag push (v*) and publishes the setup as a GitHub Release asset,
+# so the download link on the website always works:
+#   https://github.com/atnight646-droid/pc-agent-free/releases/latest/download/SakhaSetup.exe
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Sakha + PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+          pip install pyinstaller
+
+      - name: Build Sakha.exe
+        run: pyinstaller installer/sakha.spec --distpath dist --workpath build --noconfirm
+        working-directory: ${{ github.workspace }}
+
+      - name: Build SakhaSetup.exe (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          if (-not (Test-Path $iscc)) { throw "Inno Setup not found" }
+          & $iscc "installer\sakha.iss"
+          Get-ChildItem installer\Output
+
+      - name: Upload the setup (every run)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SakhaSetup
+          path: installer/Output/SakhaSetup.exe
+          if-no-files-found: error
+
+      - name: Attach to the release (tag runs only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: installer/Output/SakhaSetup.exe
+          generate_release_notes: true
+          body: |
+            ## Sakha ${{ github.ref_name }}
+
+            **Windows 10 / 11** — download `SakhaSetup.exe` and double-click it.
+            No PowerShell, no Python, no terminal.
+
+            1. Run SakhaSetup.exe
+            2. Press Next, Next, Install
+            3. Sakha opens; paste any API key you already have
+               (Gemini free key, OpenAI, Groq, OpenRouter, DeepSeek...) or use
+               local Ollama — or none at all with a local model.
+
+            Everything stays on your PC. Uninstall from Apps & features.

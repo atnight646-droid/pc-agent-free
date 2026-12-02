@@ -1,11 +1,8 @@
-/* Sakha site - minimal: one install button, one copy button.
-   The full page (reviews, comments, likes) is archived in docs/full-page.html
-   and can be brought back together with docs/full-app.js. */
+/* Sakha site - one install button (a real download), plus a copy fallback. */
 (() => {
   "use strict";
 
   const $ = (sel) => document.querySelector(sel);
-
   const origin = location.origin.replace(/\/$/, "");
   const cmd = `powershell -c "irm ${origin}/install.ps1 | iex"`;
 
@@ -37,28 +34,25 @@
     }
   }
 
-  const installBtn = $("#install-btn");
-  if (installBtn) {
-    installBtn.addEventListener("click", async () => {
-      const copied = await copyCommand();
-      const note = $("#install-note");
-      installBtn.textContent = copied ? "Copied - paste it in PowerShell" : "Command selected - press Ctrl+C";
-      if (note) {
-        note.textContent = "Windows key → type PowerShell → Ctrl+V → Enter. It installs itself and opens.";
-      }
-      setTimeout(() => {
-        installBtn.textContent = "Install on this PC";
-        if (note) note.textContent = "Windows 10 / 11 · free for everyone · MIT licence";
-      }, 8000);
-    });
-  }
-
   const copyBtn = $("#copy-btn");
   if (copyBtn) {
     copyBtn.addEventListener("click", async () => {
       await copyCommand();
       copyBtn.textContent = "copied";
       setTimeout(() => { copyBtn.textContent = "copy"; }, 2000);
+    });
+  }
+
+  const installBtn = $("#install-btn");
+  if (installBtn) {
+    installBtn.addEventListener("click", () => {
+      const note = $("#install-note");
+      if (note) {
+        note.textContent = "Downloading SakhaSetup.exe — double-click it when it lands.";
+        setTimeout(() => {
+          note.textContent = "Windows 10 / 11 · one file · free for everyone · MIT licence";
+        }, 6000);
+      }
     });
   }
 })();

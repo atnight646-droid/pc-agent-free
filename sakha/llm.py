@@ -460,6 +460,207 @@ class OllamaClient(BaseClient):
 
 
 # ------------------------------------------------------------------ LLM
+
+#: ready-made endpoints for any OpenAI-compatible API
+PROVIDER_PRESETS: dict[str, dict[str, str]] = {
+    "openai": {"base": "https://api.openai.com/v1", "model": "gpt-4o-mini"},
+    "groq": {"base": "https://api.groq.com/openai/v1", "model": "llama-3.3-70b-versatile"},
+    "openrouter": {"base": "https://openrouter.ai/api/v1", "model": "google/gemini-2.0-flash-001"},
+    "deepseek": {"base": "https://api.deepseek.com/v1", "model": "deepseek-chat"},
+    "together": {"base": "https://api.together.xyz/v1", "model": "meta-llama/Llama-3.3-70B-Instruct-Turbo"},
+    "mistral": {"base": "https://api.mistral.ai/v1", "model": "mistral-small-latest"},
+    "lmstudio": {"base": "http://localhost:1234/v1", "model": "local-model"},
+    "custom": {"base": "", "model": ""},
+}
+
+
+class OpenAICompatClient(BaseClient):
+    """Any server that speaks the OpenAI ``/chat/completions`` API.
+
+    That covers OpenAI, Groq, OpenRouter, DeepSeek, Together, Mistral, LM Studio,
+    vLLM, llama.cpp's server and anything else that copied the same shape - so the
+    user can bring whatever key they already have.
+    """
+
+    name = "openai"
+
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str = "",
+        model: str = "",
+        timeout: int = 120,
+        max_retries: int = 2,
+        on_retry: Callable[[str], None] | None = None,
+        label: str = "",
+    ) -> None:
+        super().__init__(on_retry)
+        self.base_url = (base_url or "").rstrip("/")
+        self.api_key = (api_key or "").strip()
+        self.model = (model or "").strip()
+        self.timeout = timeout
+        self.max_retries = max(1, max_retries)
+        self.label = label or self.base_url or "openai"
+
+    def available(self) -> tuple[bool, str]:
+        if not self.base_url:
+            return False, "base URL nei (Settings > Any API)"
+        if not self.model:
+            return False, "model name nei (Settings > Any API)"
+        local = "localhost" in self.base_url or "127.0.0.1" in self.base_url
+        if not self.api_key and not local:
+            return False, "API key nei (Settings > Any API)"
+        return True, f"{self.label}/{self.model}"
+
+    @staticmethod
+    def _convert(messages: list[dict[str, Any]], system: str | None) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        if system:
+            out.append({"role": "system", "content": system})
+        pending: list[str] = []
+        counter = 0
+        for msg in messages:
+            role = msg.get("role")
+            if role == "tool":
+                call_id = pending.pop(0) if pending else "call_0"
+                out.append({"role": "tool", "tool_call_id": call_id,
+                            "content": str(msg.get("text", ""))})
+            elif role == "assistant":
+                calls = msg.get("tool_calls") or []
+                item: dict[str, Any] = {"role": "assistant", "content": msg.get("text") or ""}
+                if calls:
+                    ids: list[str] = []
+                    item["tool_calls"] = []
+                    for call in calls:
+                        counter += 1
+                        call_id = f"call_{counter}"
+                        ids.append(call_id)
+                        item["tool_calls"].append({
+                            "id": call_id,
+                            "type": "function",
+                            "function": {
+                                "name": call["name"],
+                                "arguments": json.dumps(call.get("args") or {}, ensure_ascii=False),
+                            },
+                        })
+                    pending = ids
+                out.append(item)
+            else:
+                images = msg.get("images") or []
+                if images:
+                    parts: list[dict[str, Any]] = [{"type": "text", "text": msg.get("text", "")}]
+                    for img in images:
+                        parts.append({"type": "image_url", "image_url": {
+                            "url": f"data:{img['mime']};base64,{img['b64']}"}})
+                    out.append({"role": "user", "content": parts})
+                else:
+                    out.append({"role": "user", "content": msg.get("text", "")})
+        return out
+
+    def _headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        if "openrouter" in self.base_url:
+            headers["HTTP-Referer"] = "https://github.com/atnight646-droid/pc-agent-free"
+            headers["X-Title"] = "Sakha"
+        return headers
+
+    def chat(self, messages, tools=None, system=None, temperature=0.4, fast=False, on_text=None):
+        ok, why = self.available()
+        if not ok:
+            raise LLMError(why)
+
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": self._convert(messages, system),
+            "temperature": temperature,
+            "stream": bool(on_text),
+        }
+        if tools:
+            payload["tools"] = to_openai_tools(tools)
+            payload["tool_choice"] = "auto"
+
+        url = f"{self.base_url}/chat/completions"
+        last = ""
+        for attempt in range(self.max_retries):
+            try:
+                if on_text:
+                    reply = self._stream(url, payload, on_text)
+                    self.breaker.success()
+                    return reply
+                resp = self.http.post(url, headers=self._headers(), json=payload, timeout=self.timeout)
+                if resp.status_code == 200:
+                    self.breaker.success()
+                    return self._normalise(resp.json())
+                last = f"{resp.status_code} {resp.text[:300]}"
+                if resp.status_code in _RETRY_STATUS:
+                    time.sleep(self._backoff(attempt))
+                    continue
+                raise LLMError(f"{self.label} {resp.status_code}: {resp.text[:300]}")
+            except requests.RequestException as exc:
+                last = f"network: {exc}"
+                time.sleep(self._backoff(attempt))
+
+        self.breaker.failure()
+        raise LLMError(f"{self.label} fail: {last}")
+
+    def _stream(self, url: str, payload: dict[str, Any],
+                on_text: Callable[[str], None]) -> dict[str, Any]:
+        text_parts: list[str] = []
+        calls: dict[int, dict[str, str]] = {}
+        with self.http.post(url, headers=self._headers(), json=payload, timeout=self.timeout,
+                            stream=True) as resp:
+            if resp.status_code != 200:
+                raise LLMError(f"{self.label} {resp.status_code}: {resp.text[:200]}")
+            for raw in resp.iter_lines(decode_unicode=True):
+                if not raw or not raw.startswith("data:"):
+                    continue
+                chunk = raw[5:].strip()
+                if chunk == "[DONE]":
+                    break
+                try:
+                    data = json.loads(chunk)
+                except json.JSONDecodeError:
+                    continue
+                for choice in data.get("choices", []):
+                    delta = choice.get("delta") or {}
+                    if delta.get("content"):
+                        text_parts.append(delta["content"])
+                        on_text(delta["content"])
+                    for piece in delta.get("tool_calls") or []:
+                        slot = calls.setdefault(piece.get("index", 0), {"name": "", "arguments": ""})
+                        fn = piece.get("function") or {}
+                        if fn.get("name"):
+                            slot["name"] = fn["name"]
+                        if fn.get("arguments"):
+                            slot["arguments"] += fn["arguments"]
+        tool_calls = []
+        for index in sorted(calls):
+            slot = calls[index]
+            try:
+                args = json.loads(slot["arguments"] or "{}")
+            except json.JSONDecodeError:
+                args = {}
+            tool_calls.append({"name": slot["name"], "args": args})
+        return {"text": "".join(text_parts), "tool_calls": tool_calls,
+                "provider": self.label, "model": self.model, "streamed": True}
+
+    def _normalise(self, data: dict[str, Any]) -> dict[str, Any]:
+        choice = (data.get("choices") or [{}])[0]
+        msg = choice.get("message") or {}
+        calls: list[dict[str, Any]] = []
+        for call in msg.get("tool_calls") or []:
+            fn = call.get("function") or {}
+            args = fn.get("arguments")
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except json.JSONDecodeError:
+                    args = {}
+            calls.append({"name": fn.get("name"), "args": args or {}})
+        return {"text": msg.get("content") or "", "tool_calls": calls,
+                "provider": self.label, "model": self.model}
 class LLM:
     """Provider chooser: preferred first, the other as a fast fallback."""
 
@@ -482,6 +683,13 @@ class LLM:
             cfg.get("ollama_model") or "llama3.2:3b",
             on_retry=self.on_retry,
         )
+        self.openai = OpenAICompatClient(
+            cfg.get("openai_base_url") or "",
+            cfg.get("openai_api_key") or "",
+            cfg.get("openai_model") or "",
+            on_retry=self.on_retry,
+            label=cfg.get("openai_label") or "openai",
+        )
 
     def reconfigure(self, cfg: dict[str, Any]) -> None:
         self.cfg = cfg
@@ -490,22 +698,30 @@ class LLM:
     def order(self) -> list[BaseClient]:
         choice = (self.cfg.get("llm_provider") or "auto").lower()
         if choice == "ollama":
-            return [self.ollama, self.gemini]
+            return [self.ollama, self.gemini, self.openai]
         if choice == "gemini":
-            return [self.gemini, self.ollama]
+            return [self.gemini, self.ollama, self.openai]
+        if choice in ("openai", "custom", "any", "api"):
+            return [self.openai, self.gemini, self.ollama]
+        # auto: use whatever is actually ready, local engine first
         if self.ollama.available()[0]:
-            return [self.ollama, self.gemini]
-        return [self.gemini, self.ollama]
+            return [self.ollama, self.gemini, self.openai]
+        if self.gemini.available()[0]:
+            return [self.gemini, self.openai, self.ollama]
+        return [self.openai, self.gemini, self.ollama]
 
     def status(self) -> dict[str, Any]:
         g_ok, g_why = self.gemini.available()
         o_ok, o_why = self.ollama.available()
+        a_ok, a_why = self.openai.available()
         return {
             "provider_setting": self.cfg.get("llm_provider") or "auto",
             "gemini": {"ready": g_ok, "detail": g_why,
                        "breaker_open": self.gemini.breaker.is_open()},
             "ollama": {"ready": o_ok, "detail": o_why, "models": self.ollama.models()[:8],
                        "breaker_open": self.ollama.breaker.is_open()},
+            "openai": {"ready": a_ok, "detail": a_why,
+                       "breaker_open": self.openai.breaker.is_open()},
             "active_order": [c.name for c in self.order()],
             "last_provider": self.last_provider,
         }

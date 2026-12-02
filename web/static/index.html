@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sakha · সখা — install</title>
-<meta name="description" content="Sakha — a free AI companion for your Windows PC. One click to install.">
+<meta name="description" content="Sakha — a free AI companion for your Windows PC. Download, double-click, done.">
 <link rel="stylesheet" href="/static/style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='30' fill='%231d4ed8'/><circle cx='24' cy='26' r='5' fill='white'/><circle cx='40' cy='26' r='5' fill='white'/><path d='M22 38 q10 10 20 0' stroke='white' stroke-width='4' fill='none' stroke-linecap='round'/></svg>">
 <style>
@@ -12,13 +12,15 @@
   .center .bot { margin-bottom: 26px; }
   .center h1 { font-size: 52px; margin: 0 0 10px; letter-spacing: -.02em; }
   .center h1 small { display: block; font-size: 20px; color: var(--muted); font-weight: 400; margin-top: 6px; }
-  .center .lead { margin: 0 auto 30px; max-width: 520px; }
+  .center .lead { margin: 0 auto 30px; max-width: 540px; }
   .center .cta { justify-content: center; }
   .center .cmd { margin: 18px auto 0; }
   .center .tiny { margin-top: 14px; }
   .steps { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }
   .step { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 13px; color: var(--muted); }
   .step b { color: var(--text); display: block; font-size: 12px; margin-bottom: 2px; }
+  details { margin-top: 26px; text-align: left; max-width: 560px; margin-left: auto; margin-right: auto; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 </style>
 </head>
 <body>
@@ -40,26 +42,31 @@
     and real apps, makes PDFs and writes code.</p>
 
   <div class="cta">
-    <button class="btn primary" id="install-btn">Install on this PC</button>
+    <a class="btn primary" href="/setup" id="install-btn">Download &amp; install</a>
   </div>
 
-  <div class="cmd" id="cmd-box">
-    <code id="cmd-text">powershell -c "irm https://SAKHA-SITE/install.ps1 | iex"</code>
-    <button class="copy" id="copy-btn" title="Copy">copy</button>
-  </div>
-
-  <p class="tiny" id="install-note">Windows 10 / 11 · free for everyone · MIT licence</p>
+  <p class="tiny" id="install-note">Windows 10 / 11 · one file · free for everyone · MIT licence</p>
 
   <div class="steps">
-    <div class="step"><b>1</b>press the button</div>
-    <div class="step"><b>2</b>open PowerShell</div>
-    <div class="step"><b>3</b>paste, press Enter</div>
+    <div class="step"><b>1</b>download SakhaSetup.exe</div>
+    <div class="step"><b>2</b>double-click it</div>
+    <div class="step"><b>3</b>Next → Install</div>
   </div>
+
+  <details>
+    <summary>Prefer the terminal? Or no installer?</summary>
+    <p class="tiny">PowerShell one-liner:</p>
+    <div class="cmd">
+      <code id="cmd-text">powershell -c "irm https://SAKHA-SITE/install.ps1 | iex"</code>
+      <button class="copy" id="copy-btn" title="Copy">copy</button>
+    </div>
+    <p class="tiny">Or download the <a href="/download">source ZIP</a> and run <code>setup.bat</code>.</p>
+  </details>
 </main>
 
 <footer class="footer">
   <p><b>Sakha</b> · MIT licence · free for everyone.</p>
-  <p class="muted">Runs on your own PC. Your keys never leave your machine.</p>
+  <p class="muted">Runs on your own PC. Any API key works — or none at all with a local model.</p>
 </footer>
 
 <script src="/static/app.js"></script>

@@ -1,5 +1,26 @@
 # Changelog
 
+## 7.0.0 - a real app, and any API you like
+
+### Install like a normal app
+- **`SakhaSetup.exe`** - download, double-click, Next, Install. No PowerShell, no
+  Python, no terminal. Built automatically by GitHub Actions on every tag
+  (`.github/workflows/build-installer.yml`, PyInstaller + Inno Setup).
+- Installs per-user (no admin prompt), adds Start Menu + desktop shortcuts, and
+  registers a real uninstaller in Apps & features.
+- The website's main button now downloads that installer (`/setup`). The
+  PowerShell one-liner and the ZIP are still there under "prefer the terminal".
+
+### Bring your own API key
+- New **`OpenAICompatClient`**: any service that speaks `/chat/completions` -
+  OpenAI, Groq, OpenRouter, DeepSeek, Together, Mistral, LM Studio, vLLM,
+  llama.cpp server. Tools, streaming and images all work.
+- Presets fill the base URL and model for you; "custom" takes anything.
+- `llm_provider` accepts `openai` (or `custom` / `any`), and the fallback order is
+  now ollama -> gemini -> any-API in every combination.
+- Settings has a new **Any API** block: preset, base URL, key, model.
+- Gemini is still the free default, Ollama still needs no key at all.
+
 ## 6.0.0 - it works while you are away
 
 ### Added

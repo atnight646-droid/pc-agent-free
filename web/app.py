@@ -34,6 +34,10 @@ ZIP_URL = os.environ.get(
     "SAKHA_ZIP_URL",
     "https://github.com/atnight646-droid/pc-agent-free/archive/refs/heads/main.zip",
 )
+SETUP_URL = os.environ.get(
+    "SAKHA_SETUP_URL",
+    "https://github.com/atnight646-droid/pc-agent-free/releases/latest/download/SakhaSetup.exe",
+)
 REPO_URL = os.environ.get("SAKHA_REPO_URL", "https://github.com/atnight646-droid/pc-agent-free")
 
 MAX_NAME = 40
@@ -178,6 +182,12 @@ def download():
     return redirect(ZIP_URL, code=302)
 
 
+@app.get("/setup")
+def setup():
+    """The real installer: double-click, Next, Install."""
+    return redirect(SETUP_URL, code=302)
+
+
 @app.get("/install.ps1")
 def installer():
     return send_from_directory(str(STATIC), "install.ps1", mimetype="text/plain")
@@ -185,7 +195,7 @@ def installer():
 
 @app.get("/api/meta")
 def meta():
-    return {"repo": REPO_URL, "zip": ZIP_URL, "name": "Sakha", "version": "5.0.0"}
+    return {"repo": REPO_URL, "zip": ZIP_URL, "setup": SETUP_URL, "name": "Sakha", "version": "7.0.0"}
 
 
 # -------------------------------------------------------------- comments

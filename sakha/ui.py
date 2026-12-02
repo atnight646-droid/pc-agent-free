@@ -36,7 +36,7 @@ DEFAULT_THEME: dict[str, str] = {
 }
 
 MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest", "gemini-2.5-pro", "gemini-2.5-flash-lite"]
-PROVIDERS = ["auto", "ollama", "gemini"]
+PROVIDERS = ["auto", "ollama", "gemini", "openai"]
 LANGS = ["en", "bn"]
 
 
@@ -566,9 +566,36 @@ class BotUI:
         field(keys_tab, 10, "github_token", t("f_github"), secret=True)
         field(keys_tab, 12, "github_owner", t("f_github_owner"))
         field(keys_tab, 14, "google_drive_credentials", t("f_drive"))
+
+        # --- any OpenAI-compatible API
+        from .llm import PROVIDER_PRESETS
+
+        tk.Label(keys_tab, text=t("f_any_api"), bg=th["bg"], fg=th["accent_light"], anchor="w",
+                 font=("Segoe UI", 9, "bold")).grid(row=16, column=0, sticky="w", padx=10, pady=(14, 0))
+        preset_var = tk.StringVar(value=str(self.cfg.get("api_preset") or "custom"))
+        preset_box = ttk.Combobox(keys_tab, textvariable=preset_var, values=list(PROVIDER_PRESETS),
+                                  state="readonly")
+        preset_box.grid(row=17, column=0, sticky="ew", padx=10)
+        field(keys_tab, 18, "openai_base_url", t("f_api_base"))
+        field(keys_tab, 20, "openai_api_key", t("f_api_key"), secret=True)
+        field(keys_tab, 22, "openai_model", t("f_api_model"))
+
+        def apply_api_preset(_event=None) -> None:
+            preset = PROVIDER_PRESETS.get(preset_var.get()) or {}
+            if preset.get("base"):
+                entries["openai_base_url"].delete(0, "end")
+                entries["openai_base_url"].insert(0, preset["base"])
+            if preset.get("model"):
+                entries["openai_model"].delete(0, "end")
+                entries["openai_model"].insert(0, preset["model"])
+            if preset_var.get() != "custom":
+                provider_var.set("openai")
+
+        preset_box.bind("<<ComboboxSelected>>", apply_api_preset)
+
         tk.Label(keys_tab, text=t("provider_note") + "  " + t("key_note"), bg=th["bg"], fg=th["muted"],
                  font=("Segoe UI", 8), wraplength=520, justify="left").grid(
-            row=16, column=0, sticky="w", padx=10, pady=8)
+            row=24, column=0, sticky="w", padx=10, pady=8)
         nb.add(keys_tab, text=t("tab_keys"))
 
         # --- Behaviour
@@ -699,6 +726,8 @@ class BotUI:
             self.cfg["confirm_destructive"] = bool(confirm_var.get())
             self.cfg["tray"] = bool(tray_var.get())
             self.cfg["llm_provider"] = provider_var.get().strip() or "auto"
+            self.cfg["api_preset"] = preset_var.get().strip() or "custom"
+            self.cfg["openai_label"] = preset_var.get().strip() or "openai"
             self.cfg["allow_desktop_control"] = bool(desktop_var.get())
             self.cfg["desktop_confirm"] = bool(click_confirm_var.get())
             try:

@@ -47,6 +47,7 @@ the code it writes for you.
 | **See the screen** | `screenshot_screen`, `look_at_image`, `screen_and_ask` — "ei window e ki ache", "ei error ta ki bolche" |
 | **Drive the desktop** | `desktop_action` moves, clicks, types, hotkeys and drags inside real apps (MySQL Workbench, Excel, Settings); `focus_window` brings a window to the front |
 | **Local engine** | Ollama (llama, qwen, gemma, mistral...) with tool calling — no key, no quota, offline |
+| **Any API** | OpenAI, Groq, OpenRouter, DeepSeek, Together, Mistral, LM Studio, vLLM — any OpenAI-compatible endpoint. Bring the key you already have |
 | **Memory** | SQLite on your PC: chat history, rolling summary, notes, action log, and `memory_search` for old conversations |
 | **Big jobs** | `task_add` / `task_list` / `task_update` — a to-do list the agent works through, kept across restarts |
 | **Automation** | scheduled jobs (`schedule_add`), a global hotkey, reminders, and a folder-cleanup habit you never have to remember |
@@ -101,7 +102,19 @@ sakha --check                 # shows whether Ollama is reachable
 `llm_provider: "auto"` (the default) uses Ollama when it is running and falls back
 to Gemini otherwise, so you can keep both.
 
-### Option A — pip from the repo (any OS, Python 3.10+)
+### Option A — the installer (easiest, no terminal at all)
+
+1. Download **`SakhaSetup.exe`** from
+   [Releases](https://github.com/atnight646-droid/pc-agent-free/releases/latest)
+   (or press the button on the website).
+2. Double-click it → Next → Install.
+3. Sakha opens. Paste any API key you have, or use a local model.
+
+It installs per user (no admin prompt), adds Start Menu and desktop shortcuts, and
+shows up in *Apps & features* so you can uninstall it normally. The exe is built by
+GitHub Actions on every release (`installer/sakha.spec` + `installer/sakha.iss`).
+
+### Option B — pip from the repo (any OS, Python 3.10+)
 
 ```bash
 git clone https://github.com/atnight646-droid/pc-agent-free.git
@@ -119,14 +132,14 @@ pip install ".[drive]"
 
 (Not on PyPI yet — install from the repo or the ZIP.)
 
-### Option B — ZIP (Windows, no Python knowledge needed)
+### Option C — ZIP (Windows, no Python knowledge needed)
 
 1. Download and extract the ZIP.
 2. Install **Python 3.11+** from <https://python.org> — tick **"Add python.exe to PATH"**.
 3. Double-click **`setup.bat`** (once).
 4. Double-click **`run.bat`**.
 
-### Option C — single .exe (no Python on the target PC)
+### Option D — build the exe yourself
 
 ```
 build_exe.bat
