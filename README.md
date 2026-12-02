@@ -59,9 +59,12 @@ the code it writes for you.
 | **Usage meter** | model calls, tool calls, tokens and which engine answered (`sakha --usage`) |
 | **Smart sort** | `organize_smart` groups files by meaning (Finance, Study, Photos), not just by extension — and it is undoable |
 | **Self check** | `self_check` / `disk_report`: engines, index, tasks, schedules, disk, crash log in one answer |
+| **Sandbox** | `sandbox_run` runs code you wrote in a throwaway folder — no secrets in the environment, timeout, capped output |
+| **Learns** | every failed tool writes a lesson; the best lessons go into the system prompt, so it stops repeating mistakes |
+| **Extends itself** | `plugin_write` writes a new tool, checks the syntax and loads it without a restart |
 | **Automation** | scheduled jobs (`schedule_add`), a global hotkey, reminders, and a folder-cleanup habit you never have to remember |
 
-105 tools ship in the box, and you can add more without touching the source.
+114 tools ship in the box, and you can add more without touching the source.
 
 ### Built to be friendly
 

@@ -1,5 +1,31 @@
 # Changelog
 
+## 11.0.0 - a sandbox, and it learns
+
+### Sandbox
+- `sandbox_run` executes code the model wrote in a **throwaway folder**: your real files
+  are not there, the environment is scrubbed of anything named like a key or token, and
+  there is a hard timeout plus capped output. On POSIX it also caps memory, CPU, file
+  size and open files.
+- `sandbox_check` proves the sandbox itself works.
+- Honest limit: this is isolation, **not a virtual machine**. It keeps honest code honest;
+  it is not a boundary for hostile code.
+
+### It learns from its own work
+- **Lessons**: every tool that fails writes one line of experience automatically
+  ("disk_usage fail korechilo: path nei..."). `lesson_save` / `lesson_search` /
+  `lesson_list` / `lesson_forget` manage them by hand.
+- The best lessons are injected into the system prompt, so the same mistake is less
+  likely next time. No training, no cloud - just a local table that grows.
+
+### It can extend itself
+- `plugin_write` writes a new tool into the plugins folder, checks the syntax and loads
+  it immediately - the tool list grows without a restart.
+- `plugin_reload` picks up a file you edited by hand, `plugin_template` gives a starter.
+
+### Also
+- 9 new tools (114 total).
+
 ## 10.0.0 - a bot with eyelids, and a page you can share
 
 ### The 3D bot

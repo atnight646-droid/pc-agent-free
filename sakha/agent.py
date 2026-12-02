@@ -102,6 +102,14 @@ class Agent:
         if open_tasks:
             lines = [f"- #{t['id']} {t['title']} (steps: {len(t['steps'])})" for t in open_tasks]
             parts.append("Open tasks:\n" + "\n".join(lines))
+        try:
+            from . import lessons
+
+            learned = lessons.prompt_block()
+            if learned:
+                parts.append(learned)
+        except Exception:  # noqa: BLE001
+            pass
         return "\n\n".join(parts)
 
     def _build_system_prompt(self) -> str:
@@ -231,6 +239,13 @@ class Agent:
 
         failed = isinstance(result, dict) and ("error" in result or "declined" in result)
         self.on_event("tool_end", {"name": name, "ok": not failed})
+        if failed and isinstance(result, dict) and result.get("error"):
+            try:
+                from . import lessons
+
+                lessons.record_failure(name, str(result["error"]))
+            except Exception:  # noqa: BLE001
+                pass
 
         text = json.dumps(result, ensure_ascii=False, default=str)
         if len(text) > MAX_RESULT_CHARS:

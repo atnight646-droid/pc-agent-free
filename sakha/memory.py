@@ -87,6 +87,14 @@ CREATE TABLE IF NOT EXISTS snapshots (
     size INTEGER NOT NULL,
     PRIMARY KEY (watch_id, path)
 );
+CREATE TABLE IF NOT EXISTS lessons (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    text TEXT NOT NULL,
+    tags TEXT NOT NULL DEFAULT '',
+    score INTEGER NOT NULL DEFAULT 1,
+    uses INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS recipes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
@@ -367,6 +375,57 @@ class Memory:
             self._conn.execute("DELETE FROM snapshots WHERE watch_id = ? AND path = ?",
                                (watch_id, path))
             self._conn.commit()
+
+    # ---------- lessons ----------
+    def add_lesson(self, text: str, tags: str = "", score: int = 1) -> int:
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO lessons(text, tags, score, created_at) VALUES (?,?,?,?)",
+                (text.strip()[:600], tags.strip()[:120], int(score), time.time()),
+            )
+            self._conn.commit()
+            return int(cur.lastrowid or 0)
+
+    def list_lessons(self, limit: int = 20) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id, text, tags, score, uses, created_at FROM lessons "
+                "ORDER BY score DESC, id DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [
+            {"id": i, "text": t, "tags": g, "score": s, "uses": u,
+             "at": time.strftime("%Y-%m-%d", time.localtime(ts))}
+            for i, t, g, s, u, ts in rows
+        ]
+
+    def search_lessons(self, query: str, limit: int = 8) -> list[dict[str, Any]]:
+        needle = f"%{query.strip()}%"
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id, text, tags, score, uses, created_at FROM lessons "
+                "WHERE text LIKE ? OR tags LIKE ? ORDER BY score DESC, id DESC LIMIT ?",
+                (needle, needle, limit),
+            ).fetchall()
+        return [
+            {"id": i, "text": t, "tags": g, "score": s, "uses": u,
+             "at": time.strftime("%Y-%m-%d", time.localtime(ts))}
+            for i, t, g, s, u, ts in rows
+        ]
+
+    def bump_lesson(self, lesson_id: int, delta: int = 1) -> bool:
+        with self._lock:
+            cur = self._conn.execute(
+                "UPDATE lessons SET score = score + ?, uses = uses + 1 WHERE id = ?",
+                (int(delta), lesson_id),
+            )
+            self._conn.commit()
+        return cur.rowcount > 0
+
+    def delete_lesson(self, lesson_id: int) -> bool:
+        with self._lock:
+            cur = self._conn.execute("DELETE FROM lessons WHERE id = ?", (lesson_id,))
+            self._conn.commit()
+        return cur.rowcount > 0
 
     # ---------- recipes ----------
     def save_recipe(self, name: str, steps: list[dict[str, Any]]) -> int:

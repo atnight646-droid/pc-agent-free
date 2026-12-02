@@ -674,6 +674,46 @@ def main() -> int:
     check("export_chat writes a file",
           Path(exported["saved"]).is_file() and exported["messages"] > 0)
 
+    # 35. sandbox
+    from sakha import sandbox
+
+    ran = sandbox.run("print(6 * 7)", "python", timeout=15)
+    check("sandbox runs python", ran.get("ok") is True and "42" in ran.get("stdout", ""),
+          str(ran.get("stdout", ""))[:40])
+    env_probe = sandbox.run(
+        "import os\nprint([k for k in os.environ if 'KEY' in k.upper() or 'TOKEN' in k.upper()])",
+        "python", timeout=15,
+    )
+    check("sandbox scrubs secrets from the environment", env_probe.get("stdout", "").strip() == "[]",
+          env_probe.get("stdout", "").strip()[:60])
+    slow = sandbox.run("import time; time.sleep(5)", "python", timeout=1)
+    check("sandbox kills a slow program", "timeout" in str(slow.get("error", "")))
+
+    # 36. lessons
+    from sakha import lessons
+
+    lesson_id = lessons.add("PDF theke table porte ocr_pdf use koro", tags="pdf,ocr", score=3)
+    check("lesson saved", lesson_id > 0)
+    check("lesson search finds it", any("ocr_pdf" in x["text"] for x in lessons.search("ocr")))
+    check("lessons reach the system prompt", "ocr_pdf" in lessons.prompt_block())
+    lessons.record_failure("disk_usage", "path nei")
+    check("failure becomes a lesson", any("disk_usage" in x["text"] for x in lessons.recent()))
+
+    # 37. the agent writes its own plugin
+    from sakha.tools import learning
+
+    cfg["plugins_dir"] = str(tmp / "plugins-live")
+    made = learning.plugin_write(
+        "shout_tool",
+        "from sakha.tools.registry import S, OBJ, tool\n\n"
+        "@tool('shout_tool', 'uppercase text', OBJ({'text': S('in')}))\n"
+        "def shout_tool(text: str = ''):\n    return {'out': text.upper()}\n",
+        "true",
+    )
+    check("plugin file written", Path(made["saved"]).is_file())
+    check("plugin is loaded as a tool", "shout_tool" in REGISTRY)
+    check("the new tool actually works", REGISTRY["shout_tool"].func(text="hi")["out"] == "HI")
+
     print()
     if failures:
         print(f"{len(failures)} FAILED: {', '.join(failures)}")
