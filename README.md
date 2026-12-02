@@ -21,7 +21,8 @@ the code it writes for you.
 - **Repo:** <https://github.com/atnight646-droid/pc-agent-free> (MIT, free for everyone)
 - **Make it yours:** rename it, recolour it, change its personality, add your own
   tools as plugins — see [docs/CUSTOMIZE.md](docs/CUSTOMIZE.md)
-- **Website:** comments, reviews, likes and a one-click install button — see
+- **Website:** a one-page site with a single one-click install button (reviews and
+  comments are built and archived, ready to switch back on) — see
   [docs/WEBSITE.md](docs/WEBSITE.md) (deploys on Render free)
 - **What's next:** [docs/PLAN.md](docs/PLAN.md) &nbsp;·&nbsp; **changes:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -219,21 +220,22 @@ sakha --config                          # print the config file path
 
 ---
 
-## Website (comments, reviews, one-click install)
+## Website (one-click install)
 
 `web/` is a small Flask site around the app:
 
 ```bash
 pip install -r web/requirements.txt
 python web/app.py            # http://127.0.0.1:5000
-python web/test_api.py       # 23 checks
+python web/test_api.py       # 27 checks
 ```
 
-- **Reviews** with 1–5 stars and an average rating, **comments**, and a **like**
-  button on both (one like per visitor per item).
-- **Free install for everyone:** a `Download ZIP` button and a
-  `powershell -c "irm <site>/install.ps1 | iex"` one-liner that installs Sakha,
-  its packages and a desktop shortcut on Windows.
+- **The page is just an install button** — one click copies
+  `powershell -c "irm <site>/install.ps1 | iex"`, which installs Sakha, its packages
+  and a desktop shortcut on Windows.
+- The comments / reviews / likes API is still there and tested; the full page is
+  archived in `docs/full-page.html` + `docs/full-app.js` and comes back with two
+  `cp` commands.
 - Moderation endpoint (`SAKHA_ADMIN` token), HTML stripped, links neutralised,
   6 posts per IP per 10 minutes.
 - Deploy: Render reads `render.yaml` (`New → Blueprint`). Full guide in

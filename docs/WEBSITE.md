@@ -1,22 +1,37 @@
 # The Sakha website
 
-One small Flask app: a landing page with **comments**, **likes**, **reviews**, a
-**download** button and a **one-click installer** for Windows.
+One small Flask app. **Right now the page is minimal: one install button.**
+
+The comments / reviews / likes backend is still there and still tested - it is just
+not shown on the page. The full page is archived, so it can be switched back on any
+time (see "Bring the full page back" below).
 
 ```
 web/
   app.py                Flask backend + SQLite (comments, reviews, likes, stats)
   requirements.txt      flask, gunicorn
-  static/index.html     the page
+  static/index.html     the page (minimal: install button only)
   static/style.css      the look (same palette as the bot)
-  static/app.js         fetch calls, star rating, like buttons, copy command
+  static/app.js         copy command + install button
   static/install.ps1    the one-click installer for Windows
   install.bat           batch fallback for the same thing
-  test_api.py           23 API checks, no server needed
+  test_api.py           27 API checks, no server needed
 render.yaml             deploy blueprint for Render (free plan)
 ```
 
 ---
+
+## Bring the full page back (reviews, comments, likes)
+
+The old page is kept verbatim in the repo:
+
+```bash
+cp docs/full-page.html web/static/index.html
+cp docs/full-app.js    web/static/app.js
+```
+
+Nothing else is needed - the API endpoints below never went away. Restart the server
+and the review/comment sections are back.
 
 ## Run it locally
 
