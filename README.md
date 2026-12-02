@@ -49,8 +49,9 @@ the code it writes for you.
 | **Local engine** | Ollama (llama, qwen, gemma, mistral...) with tool calling — no key, no quota, offline |
 | **Memory** | SQLite on your PC: chat history, rolling summary, notes, action log, and `memory_search` for old conversations |
 | **Big jobs** | `task_add` / `task_list` / `task_update` — a to-do list the agent works through, kept across restarts |
+| **Automation** | scheduled jobs (`schedule_add`), a global hotkey, reminders, and a folder-cleanup habit you never have to remember |
 
-77 tools ship in the box, and you can add more without touching the source.
+82 tools ship in the box, and you can add more without touching the source.
 
 ### Built to be friendly
 
@@ -73,6 +74,10 @@ the code it writes for you.
   even across a restart. Up to 20 tool steps per question.
 - **Light:** no GPU needed, works on any CPU; a 3B local model runs on 8 GB RAM, and the
   heavy libraries (browser, PDF, desktop) load only when a tool needs them.
+- **Works while you are away:** `Ctrl+Alt+Space` opens the chat from anywhere in Windows,
+  and scheduled jobs ("every morning 09:00 clean Downloads") run on their own.
+- **Nothing dies silently:** uncaught errors go to `crash.log` (`sakha --logs`), and
+  `sakha --update` tells you when a newer version is on GitHub.
 - **Sees your screen:** one button attaches a screenshot to your question.
 - **Works on any PC:** CPU or GPU, Ollama or cloud — nothing assumes NVIDIA.
 
@@ -214,6 +219,9 @@ python -m sakha                         # same, without installing
 sakha --check                           # is everything set up?
 sakha --tools                           # list every tool (plugins included)
 sakha --ask "downloads organise koro"   # one question, terminal only
+sakha --provider ollama                 # switch engine instantly
+sakha --update                          # is there a newer version?
+sakha --logs                            # last lines of the crash log
 sakha --set bot_name Nova               # change a config value
 sakha --config                          # print the config file path
 ```

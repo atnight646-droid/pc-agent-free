@@ -1,5 +1,26 @@
 # Changelog
 
+## 6.0.0 - it works while you are away
+
+### Added
+- **Global hotkey**: `Ctrl+Alt+Space` opens the chat from anywhere in Windows
+  (win32 `RegisterHotKey`, no extra dependency). Configurable, can be turned off.
+- **Scheduled jobs**: "every morning at 09:00 clean my Downloads folder".
+  `schedule_add`, `schedule_list`, `schedule_toggle`, `schedule_remove`, plus a
+  background thread that fires them. A job never fires twice in the same minute,
+  and it is skipped (not queued) if Sakha is busy.
+- **Update checker**: `sakha --update` (and a `check_update` tool) compares your
+  version with GitHub.
+- **Crash log**: uncaught errors are written to `%APPDATA%\sakha\crash.log`;
+  `sakha --logs` shows the last 40 lines. No more silent deaths.
+- **Usage meter**: model calls, tool calls and an approximate token count per
+  session, shown in `sakha --check` and stored in the local database.
+- 5 new tools (82 total).
+
+### Changed
+- `sakha --check` now also reports the hotkey state, scheduled jobs and usage.
+- Quitting flushes the usage counters and stops the scheduler + hotkey thread cleanly.
+
 ## 5.0.0 — speed, memory, big jobs
 
 ### Speed

@@ -51,6 +51,16 @@ CREATE TABLE IF NOT EXISTS actions (
     result TEXT NOT NULL,
     created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS schedules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    prompt TEXT NOT NULL,
+    time TEXT NOT NULL,
+    days TEXT NOT NULL DEFAULT 'daily',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    last_run REAL NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at);
 """
 
@@ -224,6 +234,50 @@ class Memory:
                 "note = COALESCE(NULLIF(?, ''), note), updated_at = ? WHERE id = ?",
                 (status, note, time.time(), task_id),
             )
+            self._conn.commit()
+        return cur.rowcount > 0
+
+    # ---------- schedules ----------
+    def add_schedule(self, title: str, prompt: str, when: str, days: str = "daily") -> int:
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO schedules(title, prompt, time, days, created_at) VALUES (?,?,?,?,?)",
+                (title.strip(), prompt.strip(), when.strip(), days.strip() or "daily", time.time()),
+            )
+            self._conn.commit()
+            return int(cur.lastrowid or 0)
+
+    def list_schedules(self, enabled_only: bool = False) -> list[dict[str, Any]]:
+        sql = "SELECT id, title, prompt, time, days, enabled, last_run FROM schedules"
+        if enabled_only:
+            sql += " WHERE enabled = 1"
+        sql += " ORDER BY time"
+        with self._lock:
+            rows = self._conn.execute(sql).fetchall()
+        return [
+            {
+                "id": i, "title": t, "prompt": p, "time": when, "days": d,
+                "enabled": bool(e), "last_run": float(lr or 0),
+            }
+            for i, t, p, when, d, e, lr in rows
+        ]
+
+    def mark_schedule_run(self, schedule_id: int, stamp: float | None = None) -> None:
+        with self._lock:
+            self._conn.execute("UPDATE schedules SET last_run = ? WHERE id = ?",
+                               (stamp or time.time(), schedule_id))
+            self._conn.commit()
+
+    def set_schedule_enabled(self, schedule_id: int, enabled: bool) -> bool:
+        with self._lock:
+            cur = self._conn.execute("UPDATE schedules SET enabled = ? WHERE id = ?",
+                                     (1 if enabled else 0, schedule_id))
+            self._conn.commit()
+        return cur.rowcount > 0
+
+    def remove_schedule(self, schedule_id: int) -> bool:
+        with self._lock:
+            cur = self._conn.execute("DELETE FROM schedules WHERE id = ?", (schedule_id,))
             self._conn.commit()
         return cur.rowcount > 0
 

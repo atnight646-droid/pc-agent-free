@@ -3,9 +3,30 @@ from __future__ import annotations
 
 import argparse
 import sys
+import threading
+import time
 import traceback
 from pathlib import Path
 from typing import Any
+
+
+def _install_crash_log() -> None:
+    """Write uncaught errors to a file instead of losing them in the console."""
+    from sakha.config import app_dir
+
+    log_path = app_dir() / "crash.log"
+
+    def hook(kind, value, tb):
+        try:
+            with open(log_path, "a", encoding="utf-8") as fh:
+                fh.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n")
+                traceback.print_exception(kind, value, tb, file=fh)
+        except OSError:
+            pass
+        traceback.print_exception(kind, value, tb)
+        print(f"\n(error ta {log_path} te likha holo. 'sakha --logs' diye dekho.)")
+
+    sys.excepthook = hook
 
 
 def _bootstrap(cfg: dict[str, Any]):
@@ -29,6 +50,8 @@ def _bootstrap(cfg: dict[str, Any]):
 
 
 def main(argv: list[str] | None = None) -> int:
+    _install_crash_log()
+
     from sakha import __version__
     from sakha.config import app_dir, load_config, save_config
 
@@ -44,6 +67,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ask", metavar="TEXT", help="ask one question in the terminal, no window")
     parser.add_argument("--provider", choices=["auto", "ollama", "gemini"],
                         help="switch engine instantly and save it")
+    parser.add_argument("--update", action="store_true", help="check GitHub for a newer version")
+    parser.add_argument("--logs", action="store_true", help="show the last lines of the crash log")
     parser.add_argument("--no-stream", action="store_true", help="print the answer only when it is done")
     parser.add_argument("--check", action="store_true", help="check the setup and exit")
     args = parser.parse_args(argv)
@@ -74,6 +99,21 @@ def main(argv: list[str] | None = None) -> int:
         cfg["llm_provider"] = args.provider
         save_config(cfg)
         print(f"engine = {args.provider}")
+
+    if args.update:
+        from sakha.updater import summary as update_summary
+
+        print(update_summary())
+        return 0
+
+    if args.logs:
+        log_path = app_dir() / "crash.log"
+        if not log_path.exists():
+            print("kono crash log nei - sob thik ache")
+            return 0
+        lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()[-40:]
+        print("\n".join(lines))
+        return 0
 
     if args.check:
         return _check(cfg)
@@ -125,7 +165,54 @@ def main(argv: list[str] | None = None) -> int:
     ui.set_agent(agent)
     set_notifier(lambda msg: ui.events.put(("bot", msg)))
 
+    # ---- scheduled jobs ----
+    scheduler = None
+    if cfg.get("scheduler_enabled", True):
+        from sakha.scheduler import Scheduler
+
+        def _on_fire(schedule: dict[str, Any]) -> None:
+            ui.events.put(("status", f"scheduled: {schedule['title']}"))
+
+            def run_job() -> None:
+                if ui.busy:
+                    ui.events.put(("bot", f"[schedule] {schedule['title']} skip holo - ekhon busy chilo"))
+                    return
+                ui.busy = True
+                ui.events.put(("busy", True))
+                try:
+                    answer = agent.ask(schedule["prompt"])
+                except Exception as exc:  # noqa: BLE001
+                    answer = f"[schedule error] {exc}"
+                finally:
+                    ui.events.put(("busy", False))
+                ui.events.put(("bot", f"[scheduled: {schedule['title']}]\n{answer}"))
+
+            threading.Thread(target=run_job, daemon=True).start()
+
+        scheduler = Scheduler(mem, _on_fire)
+        scheduler.start()
+
+    # ---- global hotkey ----
+    hotkey_listener = None
+    if cfg.get("hotkey_enabled", True):
+        from sakha.hotkey import HotkeyListener
+
+        hotkey_listener = HotkeyListener(cfg.get("hotkey") or "ctrl+alt+space",
+                                         lambda: ui.events.put(("show_chat",)))
+        if not hotkey_listener.start():
+            ui.events.put(("status", f"hotkey nei: {hotkey_listener.error}"))
+
     def _cleanup() -> None:
+        if scheduler is not None:
+            scheduler.stop()
+        if hotkey_listener is not None:
+            hotkey_listener.stop()
+        try:
+            from sakha import usage
+
+            usage.flush_to(mem)
+        except Exception:  # noqa: BLE001
+            pass
         try:
             from sakha.tools import browser
 
@@ -168,6 +255,33 @@ def _check(cfg: dict[str, Any]) -> int:
     print(f"  gemini key  : {'set' if cfg.get('gemini_api_key') else 'not set (optional if Ollama works)'}")
     print(f"  provider    : {cfg.get('llm_provider') or 'auto'}")
     print(f"  fast mode   : {'on' if cfg.get('fast_mode', True) else 'off'} (lite model under {cfg.get('fast_max_chars')} chars)")
+    try:
+        from sakha.hotkey import available as hotkey_available
+
+        hot_ok, hot_why = hotkey_available()
+        print(f"  hotkey      : {cfg.get('hotkey') or 'ctrl+alt+space'} "
+              f"({'ok' if hot_ok else hot_why})")
+    except Exception as exc:  # noqa: BLE001
+        print(f"  hotkey      : FAIL {exc}")
+
+    try:
+        from sakha import usage
+
+        used = usage.snapshot()
+        print(f"  usage       : {used['llm_calls']} model calls, {used['tool_calls']} tool calls, "
+              f"~{used['tokens_estimate']} tokens (ei session)")
+    except Exception:  # noqa: BLE001
+        pass
+
+    try:
+        from sakha.memory import Memory
+
+        probe_mem = Memory()
+        jobs = probe_mem.list_schedules()
+        print(f"  schedules   : {len(jobs)} ta job" + (f" (prothom: {jobs[0]['time']} {jobs[0]['title']})" if jobs else ""))
+        probe_mem.close()
+    except Exception as exc:  # noqa: BLE001
+        print(f"  schedules   : FAIL {exc}")
     try:
         from sakha.memory import Memory
 

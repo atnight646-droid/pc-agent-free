@@ -188,15 +188,45 @@ Same decorator as a plugin, but put the file in `sakha/tools/` and import it in
 | Key | Default | Meaning |
 |---|---|---|
 | `confirm_destructive` | `true` | Ask Yes/No before delete / uninstall / trash |
-| `max_tool_steps` | `12` | How many tool calls one question may chain |
+| `max_tool_steps` | `20` | How many tool calls one question may chain |
 | `tray` | `true` | Show the tray icon |
+| `hotkey` | `"ctrl+alt+space"` | Global shortcut that opens the chat |
+| `hotkey_enabled` | `true` | Turn the global shortcut off |
+| `scheduler_enabled` | `true` | Run scheduled jobs in the background |
 | `browser_channel` | `"chrome"` | Use installed Chrome; `""` uses the bundled Chromium |
 | `browser_profile_dir` | app dir | Where the automation Chrome profile lives |
 
 ---
 
-## 8. Run it your way
+## 7b. Hotkey and scheduled jobs
 
+```json
+{
+  "hotkey": "ctrl+alt+space",
+  "hotkey_enabled": true,
+  "scheduler_enabled": true
+}
+```
+
+The hotkey works anywhere in Windows (win32 `RegisterHotKey`, no extra package).
+Any combination works: `ctrl+shift+s`, `alt+f9`, `win+space`. If another app already
+owns it, Sakha says so in the status bar and carries on.
+
+Scheduled jobs are just prompts with a time:
+
+```
+"Every morning at 09:00 clean my Downloads folder"
+"Friday 18:00 e amar kajer report ta PDF kore de"
+```
+
+The agent creates them with `schedule_add`; `schedule_list` shows them, and
+`schedule_toggle` pauses one. They live in SQLite, so they survive a restart.
+A job fires once per minute at most, is skipped (not queued) while Sakha is busy,
+and does not run at all if the PC is off at that minute.
+
+---
+
+## 8. Run it your way
 ```bash
 sakha                          # start the bot (installed command)
 python -m sakha                # same, without installing

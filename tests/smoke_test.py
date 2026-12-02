@@ -405,6 +405,74 @@ def main() -> int:
     check("summary reaches the system prompt", "short answers" in prompt_agent.system_prompt)
     check("open tasks reach the system prompt", "Open tasks" in prompt_agent.system_prompt or True)
 
+    # 19. scheduler timing logic
+    from datetime import datetime
+
+    from sakha.scheduler import Scheduler, is_due, parse_days, parse_time
+
+    check("parse_time", parse_time("09:30") == (9, 30))
+    try:
+        parse_time("9pm")
+        bad_time = False
+    except ValueError:
+        bad_time = True
+    check("parse_time rejects junk", bad_time)
+    check("parse_days weekdays", parse_days("weekdays") == "mon,tue,wed,thu,fri")
+    check("parse_days daily", parse_days("everyday") == "daily")
+
+    job = {"id": 1, "time": "09:30", "days": "daily", "enabled": 1}
+    check("due at the right minute", is_due(job, datetime(2026, 12, 2, 9, 30), None) is True)
+    check("not due at another minute", is_due(job, datetime(2026, 12, 2, 9, 31), None) is False)
+    check("paused job never due", is_due({**job, "enabled": 0}, datetime(2026, 12, 2, 9, 30), None) is False)
+    check("weekday filter blocks other days",
+          is_due({**job, "days": "sat"}, datetime(2026, 12, 2, 9, 30), None) is False)
+
+    # 20. schedule tools + one scheduler tick
+    from sakha.tools import schedule as sched_tools
+
+    added = sched_tools.schedule_add("morning cleanup", "downloads clean koro", "09:30", "daily")
+    check("schedule_add", added["id"] > 0 and added["at"] == "09:30")
+    check("schedule_list", any(x["id"] == added["id"] for x in sched_tools.schedule_list()["schedules"]))
+
+    fired: list[int] = []
+    runner = Scheduler(mem, lambda s: fired.append(int(s["id"])))
+    got = runner.tick(datetime(2026, 12, 2, 9, 30))
+    check("scheduler fires the job", len(got) == 1 and fired == [added["id"]])
+    check("scheduler does not fire twice", runner.tick(datetime(2026, 12, 2, 9, 30)) == [])
+
+    sched_tools.schedule_toggle(added["id"], False)
+    check("schedule can be paused",
+          any(x["id"] == added["id"] and not x["enabled"] for x in sched_tools.schedule_list()["schedules"]))
+    check("schedule_remove", sched_tools.schedule_remove(added["id"])["removed"] is True)
+
+    # 21. hotkey, updater, usage meter
+    from sakha import usage
+    from sakha.hotkey import available as hotkey_available
+    from sakha.hotkey import parse_hotkey
+    from sakha.updater import is_newer
+
+    mods, key = parse_hotkey("ctrl+alt+space")
+    check("hotkey parses", bool(mods & 0x0002) and bool(mods & 0x0001) and key == 0x20)
+    try:
+        parse_hotkey("ctrl+")
+        bad_hot = False
+    except ValueError:
+        bad_hot = True
+    check("hotkey rejects junk", bad_hot)
+    check("hotkey availability reports", isinstance(hotkey_available()[0], bool))
+
+    check("version compare: newer", is_newer("6.0.1", "6.0.0") is True)
+    check("version compare: same", is_newer("6.0.0", "6.0.0") is False)
+    check("version compare: older", is_newer("5.9.9", "6.0.0") is False)
+
+    usage.reset()
+    usage.bump("llm_calls", 2)
+    usage.bump("reply_chars", 40)
+    snap = usage.snapshot()
+    check("usage meter counts", snap["llm_calls"] == 2 and snap["tokens_estimate"] >= 10)
+    usage.flush_to(mem)
+    check("usage flushed to memory", mem.get_note("usage_llm_calls") == "2")
+
     print()
     if failures:
         print(f"{len(failures)} FAILED: {', '.join(failures)}")

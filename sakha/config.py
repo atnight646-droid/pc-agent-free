@@ -40,6 +40,9 @@ DEFAULTS: dict[str, Any] = {
     "bot_pos": "",
     # --- make it yours ---
     "bot_name": "Sakha",
+    "hotkey": "ctrl+alt+space",
+    "hotkey_enabled": True,
+    "scheduler_enabled": True,
     "persona": "",
     "plugins_dir": "",
     "theme": {},

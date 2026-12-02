@@ -197,6 +197,12 @@ class Agent:
         self.on_event("tool_start", {"name": name, "args": args})
         self.notify(f"{name} ...")
         try:
+            from . import usage
+
+            usage.bump("tool_calls")
+        except Exception:  # noqa: BLE001
+            pass
+        try:
             result = entry.func(**args)
         except TypeError as exc:
             self.on_event("tool_end", {"name": name, "ok": False})

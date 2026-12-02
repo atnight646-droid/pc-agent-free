@@ -28,5 +28,6 @@ from . import pdfout  # noqa: E402,F401
 from . import desktop  # noqa: E402,F401
 from . import memtools  # noqa: E402,F401
 from . import planner  # noqa: E402,F401
+from . import schedule  # noqa: E402,F401
 
 __all__ = ["REGISTRY", "declarations", "names", "tool", "S", "I", "N", "B", "ARR", "OBJ", "Tool"]

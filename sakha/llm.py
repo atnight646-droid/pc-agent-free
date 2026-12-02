@@ -556,9 +556,23 @@ class LLM:
                                     temperature=temperature, fast=fast, on_text=on_text)
             except LLMError as exc:
                 errors.append(f"{client.name}: {exc}")
+                try:
+                    from . import usage
+
+                    usage.bump("errors")
+                except Exception:  # noqa: BLE001
+                    pass
                 self.on_retry(f"{client.name} fail - porer engine chesta korchi")
                 continue
             self.last_provider = reply.get("provider", client.name)
+            try:
+                from . import usage
+
+                usage.bump("llm_calls")
+                usage.bump("prompt_chars", sum(len(m.get("text") or "") for m in messages))
+                usage.bump("reply_chars", len(reply.get("text") or ""))
+            except Exception:  # noqa: BLE001
+                pass
             return reply
 
         raise LLMError("Kono engine uttor dite parlo na:\n" + "\n".join(f"- {e}" for e in errors))
