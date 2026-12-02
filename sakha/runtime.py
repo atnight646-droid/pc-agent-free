@@ -16,6 +16,7 @@ class Runtime:
         self.memory = memory
         self.notify = notify or (lambda _msg: None)
         self.llm = llm
+        self.ask: Callable[[str], str] | None = None
 
 
 _runtime: Runtime | None = None
@@ -62,3 +63,15 @@ def llm() -> Any:
     if rt.llm is None:
         raise RuntimeError("LLM set kora hoyni")
     return rt.llm
+
+
+def set_ask(fn: Callable[[str], str]) -> None:
+    """Let tools (the planner) run a full agent turn."""
+    get_runtime().ask = fn
+
+
+def ask(text: str) -> str:
+    rt = get_runtime()
+    if rt.ask is None:
+        raise RuntimeError("ask set kora hoyni - agent chalu nei")
+    return rt.ask(text)

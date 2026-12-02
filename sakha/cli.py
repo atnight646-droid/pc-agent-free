@@ -163,7 +163,22 @@ def main(argv: list[str] | None = None) -> int:
         llm=llm,
     )
     ui.set_agent(agent)
-    set_notifier(lambda msg: ui.events.put(("bot", msg)))
+    set_notifier(lambda msg: _notify(msg))
+
+    def _notify(msg: str) -> None:
+        """Chat line plus a tray balloon, so a reminder finds you when the chat is closed."""
+        ui.events.put(("bot", msg))
+        try:
+            ui.toast(msg[:180])
+        except Exception:  # noqa: BLE001
+            pass
+
+    try:
+        from sakha.runtime import set_ask
+
+        set_ask(agent.ask)
+    except Exception:  # noqa: BLE001
+        pass
 
     # ---- scheduled jobs ----
     scheduler = None

@@ -53,9 +53,11 @@ the code it writes for you.
 | **Undo** | every file change records how to reverse itself; `undo_last` moves files back or restores them from the Recycle Bin |
 | **Watchers** | `watch_add` — "when a new file lands in Downloads, do this"; polling, no extra dependency |
 | **Recipes** | `recipe_save` turns your last tool calls into a named recipe; `recipe_run` replays it with `$path` placeholders |
+| **Own documents** | `index_folder` reads your PDF/Word/Excel/notes into a local FTS5 index; `search_docs` answers from them with file paths. Offline |
+| **Deep work** | `deep_task` plans a big job in 3-6 steps, runs them, then verifies the result and fixes what is missing |
 | **Automation** | scheduled jobs (`schedule_add`), a global hotkey, reminders, and a folder-cleanup habit you never have to remember |
 
-92 tools ship in the box, and you can add more without touching the source.
+97 tools ship in the box, and you can add more without touching the source.
 
 ### Built to be friendly
 
@@ -80,6 +82,8 @@ the code it writes for you.
   heavy libraries (browser, PDF, desktop) load only when a tool needs them.
 - **Works while you are away:** `Ctrl+Alt+Space` opens the chat from anywhere in Windows,
   and scheduled jobs ("every morning 09:00 clean Downloads") run on their own.
+- **Answers from your own files:** index a folder once, then ask questions about those
+  documents — offline, with the file path as the source.
 - **Nothing dies silently:** uncaught errors go to `crash.log` (`sakha --logs`), and
   `sakha --update` tells you when a newer version is on GitHub.
 - **Sees your screen:** one button attaches a screenshot to your question.

@@ -77,6 +77,7 @@ class Agent:
         self.system_prompt = self._build_system_prompt()
         self._cancel = threading.Event()
         self._summarising = threading.Event()
+        self._depth = 0
 
     # ------------------------------------------------------------------
     def _memory_block(self) -> str:
@@ -132,8 +133,23 @@ class Agent:
     # ------------------------------------------------------------------
     def ask(self, text: str, images: list[dict[str, str]] | None = None,
             on_text: Callable[[str], None] | None = None) -> str:
+        """Public entry point.
+
+        The planner calls this again from inside a tool, so nested calls are tracked:
+        they still do the work, but they do not write to the chat history twice.
+        """
+        nested = self._depth > 0
+        self._depth += 1
+        try:
+            return self._ask(text, images, on_text, nested)
+        finally:
+            self._depth -= 1
+
+    def _ask(self, text: str, images: list[dict[str, str]] | None = None,
+             on_text: Callable[[str], None] | None = None, nested: bool = False) -> str:
         self._cancel.clear()
-        self.memory.add_message("user", text)
+        if not nested:
+            self.memory.add_message("user", text)
         self.reload_prompt()  # pick up new notes/tasks
         messages = self._history()
         messages.append({"role": "user", "text": text, "images": images or []})
@@ -149,7 +165,8 @@ class Agent:
 
             if not calls:
                 answer = spoken or "(kono uttor pai ni)"
-                self.memory.add_message("assistant", answer)
+                if not nested:
+                    self.memory.add_message("assistant", answer)
                 self._maybe_summarise()
                 return answer
 
@@ -162,7 +179,8 @@ class Agent:
                 return "Bondho kore diyechi."
 
         fallback = "Step limit e pouchhe gechi. Kaj ta choto kore abar bolo, ba 'cholte thako' bolo."
-        self.memory.add_message("assistant", fallback)
+        if not nested:
+            self.memory.add_message("assistant", fallback)
         self._maybe_summarise()
         return fallback
 

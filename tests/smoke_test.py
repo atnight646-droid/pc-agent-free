@@ -557,6 +557,50 @@ def main() -> int:
     check("recipe replays both steps", replay["ok"] == 2)
     check("recipe listed", any(r["name"] == "check disk" for r in mem.list_recipes()))
 
+    # 27. local document index (RAG)
+    from sakha.indexer import Index
+
+    doc_dir = tmp / "docs-idx"
+    doc_dir.mkdir()
+    (doc_dir / "notes.md").write_text(
+        "Sakha is a desktop companion. It organises folders, reads PDFs and makes reports.",
+        encoding="utf-8",
+    )
+    (doc_dir / "todo.txt").write_text("buy milk\ncall the plumber\n", encoding="utf-8")
+    idx = Index(mem)
+    first = idx.index_folder(str(doc_dir))
+    check("indexer read the files", first["indexed"] == 2, str(first))
+    hits = idx.search("companion")
+    check("index search finds the document", bool(hits) and "notes.md" in hits[0]["path"])
+    again = idx.index_folder(str(doc_dir))
+    check("re-index skips unchanged files",
+          again["indexed"] == 0 and again["skipped_unchanged"] == 2)
+    check("index stats", idx.stats()["documents"] == 2)
+
+    # 28. planner (deep work)
+    from sakha.planner import Planner, parse_plan
+
+    check("parse_plan reads json",
+          parse_plan('["step one here", "step two here"]') == ["step one here", "step two here"])
+    check("parse_plan reads bullets",
+          parse_plan("- first thing here\n- second thing here") == ["first thing here", "second thing here"])
+
+    class FakePlannerLLM:
+        def __init__(self, replies: list[str]) -> None:
+            self.replies = list(replies)
+
+        def chat(self, messages, **kwargs):
+            text = self.replies.pop(0) if self.replies else "DONE"
+            return {"text": text, "tool_calls": []}
+
+    asked: list[str] = []
+    planner = Planner(FakePlannerLLM(['["step one here", "step two here"]', "DONE"]),
+                      mem, lambda text: (asked.append(text), "ok")[1])
+    outcome = planner.run("do a big thing")
+    check("planner ran every step", outcome["steps"] == 2 and len(asked) == 2)
+    check("planner verdict", outcome["verdict"] == "done")
+    check("planner created a task", outcome["task_id"] > 0)
+
     print()
     if failures:
         print(f"{len(failures)} FAILED: {', '.join(failures)}")

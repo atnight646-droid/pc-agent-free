@@ -1,5 +1,26 @@
 # Changelog
 
+## 9.0.0 - reads your own files, and finishes big jobs
+
+### Local document index (RAG)
+- `index_folder` reads PDF, Word, Excel, PowerPoint, text and code into a local
+  SQLite FTS5 index. Only new or changed files are re-read.
+- `search_docs` returns the best chunks **with their file paths**, so answers can say
+  where they came from. `index_stats`, `index_clear`.
+- Fully offline: the text never leaves the machine, and the model only sees the
+  chunks that matched.
+
+### Deep work (planner)
+- `deep_task` splits a big request into 3-6 steps, runs each one, keeps the task
+  list up to date, then **verifies** the result and runs one fix step if something
+  is missing.
+- Nested agent turns are tracked, so a planned job does not spam the chat history.
+
+### Smaller things
+- Tray balloon notification for reminders and schedules, so a message finds you even
+  with the chat window closed.
+- 5 new tools (97 total).
+
 ## 8.0.0 - undo, watch, replay
 
 ### Undo (exact, not guessed)

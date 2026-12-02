@@ -339,8 +339,16 @@ class BotUI:
         self.agent.cancel()
         self.status.configure(text=self.t("stopping"))
 
+    def toast(self, message: str, title: str = "") -> None:
+        """Show a Windows/tray notification (falls back to a no-op)."""
+        if self.icon is None:
+            return
+        try:
+            self.icon.notify(message, title or self.name)
+        except Exception:  # noqa: BLE001 - notification support varies by platform
+            pass
+
     def attach_screen(self) -> None:
-        """Grab the screen and attach it to the next message, so Sakha can see it."""
         try:
             from .llm import image_part
             from .tools.extra import screenshot_screen
