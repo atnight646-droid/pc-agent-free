@@ -122,6 +122,13 @@ def zip_folder(path: str, dest: str = "") -> dict[str, Any]:
             z.write(src, src.name)
         base = str(out)
     size = Path(base).stat().st_size
+    try:
+        from .. import journal
+
+        journal.record("zip_folder", f"zip banano holo: {Path(base).name}",
+                       [{"op": "delete", "path": base}])
+    except Exception:  # noqa: BLE001
+        pass
     return {"archive": base, "size": _human(size)}
 
 

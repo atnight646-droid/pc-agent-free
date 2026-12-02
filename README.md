@@ -50,9 +50,12 @@ the code it writes for you.
 | **Any API** | OpenAI, Groq, OpenRouter, DeepSeek, Together, Mistral, LM Studio, vLLM — any OpenAI-compatible endpoint. Bring the key you already have |
 | **Memory** | SQLite on your PC: chat history, rolling summary, notes, action log, and `memory_search` for old conversations |
 | **Big jobs** | `task_add` / `task_list` / `task_update` — a to-do list the agent works through, kept across restarts |
+| **Undo** | every file change records how to reverse itself; `undo_last` moves files back or restores them from the Recycle Bin |
+| **Watchers** | `watch_add` — "when a new file lands in Downloads, do this"; polling, no extra dependency |
+| **Recipes** | `recipe_save` turns your last tool calls into a named recipe; `recipe_run` replays it with `$path` placeholders |
 | **Automation** | scheduled jobs (`schedule_add`), a global hotkey, reminders, and a folder-cleanup habit you never have to remember |
 
-82 tools ship in the box, and you can add more without touching the source.
+92 tools ship in the box, and you can add more without touching the source.
 
 ### Built to be friendly
 

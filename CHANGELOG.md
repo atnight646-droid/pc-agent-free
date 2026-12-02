@@ -1,5 +1,33 @@
 # Changelog
 
+## 8.0.0 - undo, watch, replay
+
+### Undo (exact, not guessed)
+- Every file change now records its **inverse operation** in a journal at the moment
+  it runs: organise writes the move pairs, delete writes the Recycle Bin entries,
+  zip writes the archive it created.
+- `undo_last` reverses them, newest first: files move back to their old folder,
+  deleted files come back from the Recycle Bin on Windows, a created zip is removed.
+- `journal_list` shows what changed and whether it can still be undone. Anything
+  that cannot be reversed is reported, never silently skipped.
+
+### Folder watcher
+- `watch_add(folder, pattern, action)` - when a new (or changed) file matches, Sakha
+  does something: a plain instruction for the agent, or the built-in `sort`.
+- Polling based (no extra dependency), first scan only seeds the snapshot, so turning
+  a rule on never floods you with old files. `watch_list`, `watch_toggle`, `watch_remove`.
+
+### Recipes (record once, replay)
+- `recipe_save` turns your last few tool calls into a named recipe.
+- `recipe_run(name, overrides)` replays it; `$path`-style placeholders get filled at
+  replay time. Risky steps (delete/uninstall) are skipped unless `allow_risky`.
+- `recipe_list`, `recipe_delete`.
+
+### Also
+- 10 new tools (92 total).
+- Watcher runs in the background with the scheduler and hotkey; all three stop
+  cleanly on quit.
+
 ## 7.0.0 - a real app, and any API you like
 
 ### Install like a normal app

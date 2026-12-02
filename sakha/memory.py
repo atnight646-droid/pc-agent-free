@@ -61,6 +61,39 @@ CREATE TABLE IF NOT EXISTS schedules (
     last_run REAL NOT NULL DEFAULT 0,
     created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS journal (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tool TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    ops TEXT NOT NULL,
+    undoable INTEGER NOT NULL DEFAULT 1,
+    undone INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS watches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    folder TEXT NOT NULL,
+    pattern TEXT NOT NULL DEFAULT '*',
+    action TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    last_scan REAL NOT NULL DEFAULT 0,
+    fired INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS snapshots (
+    watch_id INTEGER NOT NULL,
+    path TEXT NOT NULL,
+    mtime REAL NOT NULL,
+    size INTEGER NOT NULL,
+    PRIMARY KEY (watch_id, path)
+);
+CREATE TABLE IF NOT EXISTS recipes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    steps TEXT NOT NULL,
+    runs INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at);
 """
 
@@ -236,6 +269,152 @@ class Memory:
             )
             self._conn.commit()
         return cur.rowcount > 0
+
+    # ---------- journal (undo) ----------
+    def add_journal(self, tool: str, summary: str, ops: list[dict[str, Any]],
+                    undoable: bool = True) -> int:
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO journal(tool, summary, ops, undoable, created_at) VALUES (?,?,?,?,?)",
+                (tool, summary, json.dumps(ops, ensure_ascii=False), 1 if undoable else 0, time.time()),
+            )
+            self._conn.commit()
+            return int(cur.lastrowid or 0)
+
+    def list_journal(self, limit: int = 20, only_undoable: bool = False) -> list[dict[str, Any]]:
+        sql = "SELECT id, tool, summary, ops, undoable, undone, created_at FROM journal"
+        if only_undoable:
+            sql += " WHERE undoable = 1 AND undone = 0"
+        sql += " ORDER BY id DESC LIMIT ?"
+        with self._lock:
+            rows = self._conn.execute(sql, (limit,)).fetchall()
+        out = []
+        for i, tool, summary, ops, undoable, undone, ts in rows:
+            try:
+                parsed = json.loads(ops)
+            except json.JSONDecodeError:
+                parsed = []
+            out.append({
+                "id": i, "tool": tool, "summary": summary, "ops": parsed,
+                "undoable": bool(undoable), "undone": bool(undone),
+                "at": time.strftime("%Y-%m-%d %H:%M", time.localtime(ts)),
+            })
+        return out
+
+    def mark_journal_undone(self, journal_id: int) -> None:
+        with self._lock:
+            self._conn.execute("UPDATE journal SET undone = 1 WHERE id = ?", (journal_id,))
+            self._conn.commit()
+
+    # ---------- watches ----------
+    def add_watch(self, folder: str, pattern: str, action: str) -> int:
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO watches(folder, pattern, action, created_at) VALUES (?,?,?,?)",
+                (folder, pattern or "*", action, time.time()),
+            )
+            self._conn.commit()
+            return int(cur.lastrowid or 0)
+
+    def list_watches(self, enabled_only: bool = False) -> list[dict[str, Any]]:
+        sql = "SELECT id, folder, pattern, action, enabled, fired FROM watches"
+        if enabled_only:
+            sql += " WHERE enabled = 1"
+        sql += " ORDER BY id"
+        with self._lock:
+            rows = self._conn.execute(sql).fetchall()
+        return [{"id": i, "folder": f, "pattern": p, "action": a, "enabled": bool(e),
+                 "fired": int(n)} for i, f, p, a, e, n in rows]
+
+    def set_watch_enabled(self, watch_id: int, enabled: bool) -> bool:
+        with self._lock:
+            cur = self._conn.execute("UPDATE watches SET enabled = ? WHERE id = ?",
+                                     (1 if enabled else 0, watch_id))
+            self._conn.commit()
+        return cur.rowcount > 0
+
+    def remove_watch(self, watch_id: int) -> bool:
+        with self._lock:
+            cur = self._conn.execute("DELETE FROM watches WHERE id = ?", (watch_id,))
+            self._conn.execute("DELETE FROM snapshots WHERE watch_id = ?", (watch_id,))
+            self._conn.commit()
+        return cur.rowcount > 0
+
+    def bump_watch(self, watch_id: int, count: int = 1) -> None:
+        with self._lock:
+            self._conn.execute("UPDATE watches SET fired = fired + ?, last_scan = ? WHERE id = ?",
+                               (count, time.time(), watch_id))
+            self._conn.commit()
+
+    def snapshot(self, watch_id: int) -> dict[str, tuple[float, int]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT path, mtime, size FROM snapshots WHERE watch_id = ?", (watch_id,)
+            ).fetchall()
+        return {p: (m, s) for p, m, s in rows}
+
+    def snapshot_save(self, watch_id: int, path: str, mtime: float, size: int) -> None:
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO snapshots(watch_id, path, mtime, size) VALUES (?,?,?,?) "
+                "ON CONFLICT(watch_id, path) DO UPDATE SET mtime=excluded.mtime, size=excluded.size",
+                (watch_id, path, mtime, size),
+            )
+            self._conn.commit()
+
+    def snapshot_forget(self, watch_id: int, path: str) -> None:
+        with self._lock:
+            self._conn.execute("DELETE FROM snapshots WHERE watch_id = ? AND path = ?",
+                               (watch_id, path))
+            self._conn.commit()
+
+    # ---------- recipes ----------
+    def save_recipe(self, name: str, steps: list[dict[str, Any]]) -> int:
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO recipes(name, steps, created_at) VALUES (?,?,?) "
+                "ON CONFLICT(name) DO UPDATE SET steps=excluded.steps",
+                (name.strip(), json.dumps(steps, ensure_ascii=False), time.time()),
+            )
+            self._conn.commit()
+            row = self._conn.execute("SELECT id FROM recipes WHERE name = ?", (name.strip(),)).fetchone()
+        return int(row[0]) if row else 0
+
+    def get_recipe(self, name: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT id, name, steps, runs FROM recipes WHERE name = ?", (name.strip(),)
+            ).fetchone()
+        if not row:
+            return None
+        try:
+            steps = json.loads(row[2])
+        except json.JSONDecodeError:
+            steps = []
+        return {"id": row[0], "name": row[1], "steps": steps, "runs": row[3]}
+
+    def list_recipes(self) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute("SELECT id, name, steps, runs FROM recipes ORDER BY name").fetchall()
+        out = []
+        for i, name, steps, runs in rows:
+            try:
+                count = len(json.loads(steps))
+            except json.JSONDecodeError:
+                count = 0
+            out.append({"id": i, "name": name, "steps": count, "runs": runs})
+        return out
+
+    def delete_recipe(self, name: str) -> bool:
+        with self._lock:
+            cur = self._conn.execute("DELETE FROM recipes WHERE name = ?", (name.strip(),))
+            self._conn.commit()
+        return cur.rowcount > 0
+
+    def bump_recipe(self, name: str) -> None:
+        with self._lock:
+            self._conn.execute("UPDATE recipes SET runs = runs + 1 WHERE name = ?", (name.strip(),))
+            self._conn.commit()
 
     # ---------- schedules ----------
     def add_schedule(self, title: str, prompt: str, when: str, days: str = "daily") -> int:

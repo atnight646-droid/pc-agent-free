@@ -82,6 +82,7 @@ def organize_folder(path: str, dry_run: bool = False, recursive: bool = False) -
     files = [p for p in (root.rglob("*") if recursive else root.iterdir()) if p.is_file()]
     plan: list[dict[str, str]] = []
     counts: dict[str, int] = {}
+    moves: list[dict[str, str]] = []
     for f in files:
         cat = _category(f.suffix)
         counts[cat] = counts.get(cat, 0) + 1
@@ -91,9 +92,18 @@ def organize_folder(path: str, dry_run: bool = False, recursive: bool = False) -
             dest_dir = root / cat
             dest_dir.mkdir(exist_ok=True)
             try:
-                shutil.move(str(f), str(_unique(dest_dir / f.name)))
+                target = _unique(dest_dir / f.name)
+                shutil.move(str(f), str(target))
+                moves.append({"op": "move", "src": str(f), "dst": str(target)})
             except (OSError, shutil.Error):
                 pass
+    if moves:
+        try:
+            from .. import journal
+
+            journal.record("organize_folder", f"{len(moves)} file ke folder e sajano holo ({root.name})", moves)
+        except Exception:  # noqa: BLE001
+            pass
     return {
         "folder": str(root),
         "files_found": len(files),
@@ -225,6 +235,7 @@ def delete_files(
 
     total = sum(f.stat().st_size for f in hits if f.exists())
     deleted, failed = 0, []
+    ops: list[dict[str, str]] = []
     if not dry_run:
         try:
             from send2trash import send2trash  # type: ignore
@@ -233,6 +244,7 @@ def delete_files(
                 try:
                     send2trash(str(fp))
                     deleted += 1
+                    ops.append({"op": "trash", "path": str(fp)})
                 except Exception as exc:  # noqa: BLE001
                     failed.append(f"{fp}: {exc}")
         except ImportError:
@@ -242,6 +254,14 @@ def delete_files(
                     deleted += 1
                 except OSError as exc:
                     failed.append(f"{fp}: {exc}")
+
+    if ops:
+        try:
+            from .. import journal
+
+            journal.record("delete_files", f"{len(ops)} file delete kora holo ({root.name})", ops)
+        except Exception:  # noqa: BLE001
+            pass
 
     return {
         "folder": str(root),

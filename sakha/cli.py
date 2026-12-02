@@ -202,9 +202,57 @@ def main(argv: list[str] | None = None) -> int:
         if not hotkey_listener.start():
             ui.events.put(("status", f"hotkey nei: {hotkey_listener.error}"))
 
+    # ---- folder watchers ----
+    watcher = None
+    if cfg.get("watcher_enabled", True):
+        from pathlib import Path as _Path
+
+        from sakha.watcher import Watcher
+
+        def _on_new_file(rule: dict[str, Any], path: str) -> None:
+            name = _Path(path).name
+            ui.events.put(("status", f"watcher: {name}"))
+            action = str(rule.get("action") or "").strip()
+
+            if action.lower() == "sort":
+                def sort_job() -> None:
+                    try:
+                        from sakha.tools.files import organize_folder
+
+                        organize_folder(str(_Path(path).parent), dry_run=False)
+                        ui.events.put(("bot", f"[watcher] {name} ke sajiye felechi"))
+                    except Exception as exc:  # noqa: BLE001
+                        ui.events.put(("bot", f"[watcher error] {exc}"))
+
+                threading.Thread(target=sort_job, daemon=True).start()
+                return
+
+            prompt = f"{action}\n\nNotun file esheche: {path}"
+
+            def job() -> None:
+                if ui.busy:
+                    ui.events.put(("bot", f"[watcher] {name} skip - busy chilo"))
+                    return
+                ui.busy = True
+                ui.events.put(("busy", True))
+                try:
+                    answer = agent.ask(prompt)
+                except Exception as exc:  # noqa: BLE001
+                    answer = f"[watcher error] {exc}"
+                finally:
+                    ui.events.put(("busy", False))
+                ui.events.put(("bot", f"[watcher: {name}]\n{answer}"))
+
+            threading.Thread(target=job, daemon=True).start()
+
+        watcher = Watcher(mem, _on_new_file)
+        watcher.start()
+
     def _cleanup() -> None:
         if scheduler is not None:
             scheduler.stop()
+        if watcher is not None:
+            watcher.stop()
         if hotkey_listener is not None:
             hotkey_listener.stop()
         try:

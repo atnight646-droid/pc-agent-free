@@ -506,6 +506,57 @@ def main() -> int:
     api_first = LLMClass(dict(cfg, llm_provider="openai"))
     check("provider=openai puts the api first", api_first.order()[0].name == "openai")
 
+    # 23. undo journal
+    from sakha import journal as jr
+
+    undo_dir = tmp / "undo-test"
+    undo_dir.mkdir()
+    for name in ("a.jpg", "b.pdf", "c.mp4"):
+        (undo_dir / name).write_bytes(b"x")
+    files.organize_folder(str(undo_dir), dry_run=False)
+    check("organize moved the files", (undo_dir / "Images" / "a.jpg").is_file())
+    entry = jr.last_undoable()
+    check("journal recorded the organise", entry is not None and entry["tool"] == "organize_folder")
+    undone = jr.undo()
+    check("undo puts files back",
+          (undo_dir / "a.jpg").is_file() and not (undo_dir / "Images" / "a.jpg").exists())
+    check("undo reports complete", undone["complete"] is True)
+    check("journal marks it undone", mem.list_journal(limit=1)[0]["undone"] is True)
+
+    # 24. undo a zip it created
+    (undo_dir / "z.txt").write_text("hello")
+    zipped = extra.zip_folder(str(undo_dir / "z.txt"))
+    check("zip created", Path(zipped["archive"]).is_file())
+    jr.undo()
+    check("undo removes the zip it made", not Path(zipped["archive"]).exists())
+
+    # 25. folder watcher
+    from sakha.watcher import Watcher, matches
+
+    check("pattern matches", matches("a.PDF", "*.pdf") and not matches("a.txt", "*.pdf"))
+    watch_dir = tmp / "watch"
+    watch_dir.mkdir()
+    (watch_dir / "old.txt").write_text("old")
+    mem.add_watch(str(watch_dir), "*.txt", "sort")
+    seen_files: list[str] = []
+    w = Watcher(mem, lambda _rule, path: seen_files.append(path))
+    check("first scan only seeds the snapshot", w.scan_once() == [] and seen_files == [])
+    (watch_dir / "new.txt").write_text("new")
+    fired = w.scan_once()
+    check("watcher fires for a new file", len(fired) == 1 and "new.txt" in seen_files[0])
+    check("watcher does not fire twice", w.scan_once() == [])
+
+    # 26. recipes
+    from sakha import recipes
+
+    mem.log_action("disk_usage", {"path": "/"}, "{}")
+    mem.log_action("list_dir", {"path": "/"}, "{}")
+    saved = recipes.save_from_log("check disk", count=2)
+    check("recipe saved", saved.get("steps") == 2, str(saved.get("tools")))
+    replay = recipes.run("check disk")
+    check("recipe replays both steps", replay["ok"] == 2)
+    check("recipe listed", any(r["name"] == "check disk" for r in mem.list_recipes()))
+
     print()
     if failures:
         print(f"{len(failures)} FAILED: {', '.join(failures)}")

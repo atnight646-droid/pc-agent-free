@@ -48,6 +48,7 @@ DEFAULTS: dict[str, Any] = {
     "hotkey": "ctrl+alt+space",
     "hotkey_enabled": True,
     "scheduler_enabled": True,
+    "watcher_enabled": True,
     "persona": "",
     "plugins_dir": "",
     "theme": {},
